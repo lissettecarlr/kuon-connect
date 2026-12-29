@@ -1,0 +1,19 @@
+LIBRARY libopenconnect-5.dll
+EXPORTS
+openconnect_init_ssl
+openconnect_vpninfo_new
+openconnect_vpninfo_free
+openconnect_get_dnsname
+openconnect_get_port
+openconnect_set_option_value
+openconnect_set_protocol
+openconnect_parse_url
+openconnect_setup_cmd_pipe
+openconnect_obtain_cookie
+openconnect_make_cstp_connection
+openconnect_setup_tun_device
+openconnect_setup_dtls
+openconnect_get_ip_info
+openconnect_mainloop
+openconnect_set_dpd
+openconnect_set_reconnected_handler

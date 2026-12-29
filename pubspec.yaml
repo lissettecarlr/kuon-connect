@@ -1,0 +1,16 @@
+name: kuon_connect
+description: Kuon Connect is a Windows VPN client for AnyConnect-compatible gateways, built with Flutter and OpenConnect.
+publish_to: none
+version: 0.2.0+2
+environment:
+  sdk: ^3.13.0
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+  ffi: ^2.1.4
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true

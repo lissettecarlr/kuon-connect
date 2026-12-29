@@ -1,0 +1,31 @@
+.tools/
+.dart_tool/
+build/
+dist/
+.flutter-plugins*
+.idea/
+windows/flutter/ephemeral/
+
+# Local profiles, diagnostics and signing material
+profiles.json
+events.json
+*.log
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pem
+*.key
+*.dmp
+__pycache__/
+*.pyc
+
+# Android signing keys and local SDK settings
+*.jks
+*.keystore
+*.p12
+local.properties
+*.apk
+*.aab
+.gradle/

@@ -1,0 +1,32 @@
+101 ICON "native/app.ico"
+102 ICON "native/idle.ico"
+103 ICON "native/online.ico"
+104 ICON "native/retry.ico"
+105 ICON "native/error.ico"
+
+1 VERSIONINFO
+FILEVERSION @NUMERIC_VERSION@
+PRODUCTVERSION @NUMERIC_VERSION@
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0x0L
+FILEOS 0x40004L
+FILETYPE 0x1L
+FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Kuon Connect"
+            VALUE "FileVersion", "@VERSION@"
+            VALUE "InternalName", "KuonConnect"
+            VALUE "OriginalFilename", "KuonConnect.exe"
+            VALUE "ProductName", "Kuon Connect"
+            VALUE "ProductVersion", "@VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END
