@@ -1,10 +1,28 @@
 # Kuon Connect
 
-Kuon Connect 是一款基于 Flutter 和 [OpenConnect](https://gitlab.com/openconnect/openconnect) 的桌面 VPN 客户端，支持保存常用服务器和用户名、按需记住密码、托盘运行和断线重连。
+Kuon Connect 是一款基于 [OpenConnect](https://gitlab.com/openconnect/openconnect) 的 VPN 客户端，支持通过用户名和密码连接兼容 AnyConnect 协议的网关。各平台均可记住服务器地址和用户名，暂不支持分组选择、SSO、额外验证码或设备检查。
 
-当前版本 **0.2.0** 在 Windows 11 x64 上测试，使用 Dart FFI、OpenConnect 9.21 和 Wintun。目前仅适配 Windows，支持通过用户名和密码连接兼容 AnyConnect 协议的网关。暂不支持分组选择、SSO、额外验证码或设备检查。
+## 下载与安装
 
-## 使用
+在 [Releases](https://github.com/lissettecarlr/kuon-connect/releases) 下载适合设备的文件。可用同版本的 `SHA256SUMS.txt` 核对下载内容。Windows 版可使用 PowerShell 的 `Get-FileHash`，Ubuntu 可使用 `sha256sum`。
+
+| 平台 | 安装包 | 实现与支持范围 |
+| --- | --- | --- |
+| Windows 11 x64 | `*-win-x64.zip` | Flutter、OpenConnect 9.21、Wintun。支持系统凭据、托盘、开机启动和断线恢复。EXE 未签名。 |
+| Ubuntu 24.04 amd64 | `*-ubuntu-amd64.deb` | GTK 3 与发行版提供的 OpenConnect。需要图形桌面、系统授权代理和 TUN 设备。 |
+| Android 8.0 及以上 ARM64 | `*-android-arm64.apk` | Android VpnService 与 OpenConnect 9.21 JNI。支持 IPv4 隧道和包含路由，暂不处理排除路由。 |
+
+Ubuntu 和 Android 为实验版，密码仅用于本次连接。自动构建检查不包含真实网关登录、DNS、路由和断线恢复验证。请先在获准使用的测试环境验证。
+
+### Ubuntu
+
+在下载目录运行 `sudo apt install ./KuonConnect-*-ubuntu-amd64.deb`，在应用菜单打开 Kuon Connect。输入地址、用户名和密码，连接时确认系统授权。图形界面使用当前用户身份运行，授权后的辅助程序负责建立和关闭隧道。关闭窗口会结束连接。
+
+### Android
+
+安装 Releases 中的 APK，首次连接时允许系统建立 VPN。打开客户端可以断开连接。开发分支使用临时测试签名，测试版和正式版之间切换须先卸载，卸载会清除应用设置。正式版本使用固定签名，可覆盖升级。
+
+### Windows
 
 1. 完整解压 Windows x64 压缩包，保留同目录的 DLL 和 `data` 文件夹，运行 `KuonConnect.exe`。
 2. 输入 HTTPS 服务器地址，点击「连接」，确认用户名后点击「下一步」。如果原有连接仍在线，请先在原客户端断开。
@@ -13,7 +31,7 @@ Kuon Connect 是一款基于 Flutter 和 [OpenConnect](https://gitlab.com/openco
 
 地址和用户名在网关请求密码时记录到当前用户的 %LOCALAPPDATA%/Kuon Connect/profiles.json。密码默认不保存，勾选后只在认证通过时写入 Windows 凭据管理器。手动连接时点击「连接」使用已有凭据，取消勾选会删除当前条目。切换账户前可用「忘记密码」移除旧凭据。网关返回密码表单不代表账号有效。
 
-## 设置
+## Windows 设置
 
 点击主窗口右上角的齿轮打开设置页，左侧可切换「通用」「连接」「日志」和「关于」。返回主窗口会保留连接状态和已填写的内容。「关于」显示软件名称和构建时从 pubspec.yaml 读取的版本号。
 
@@ -27,7 +45,7 @@ Kuon Connect 是一款基于 Flutter 和 [OpenConnect](https://gitlab.com/openco
 
 要在重启后尝试自动连接，请先成功登录并记住密码，再打开前两个开关。更换客户端时请先关闭旧客户端的开机启动，避免两个程序同时连接同一个网关。
 
-## 连接恢复
+## Windows 连接恢复
 
 「连接」页默认开启异常断开后自动重连、网络恢复后自动连接、睡眠唤醒后恢复连接。第一项控制客户端的后续重试和恢复策略。关闭这项后，OpenConnect 在传输中断时仍可能立即尝试一次原会话修复。手动断开、取消或退出不会触发自动登录。
 
@@ -37,7 +55,20 @@ Kuon Connect 是一款基于 Flutter 和 [OpenConnect](https://gitlab.com/openco
 - 服务端明确断开、证书异常、认证失败或密码提交结果不确定时停止重试。会话过期时尝试重新认证，只有已保存密码才会自动提交。遇到连续过期或短时间内多次中断会暂停，防止反复抢占同一账号。服务器如果只关闭底层网络连接，无法保证准确识别多设备挤下线。
 - 「日志」页最多保存最近 200 条事件。文件位于 %LOCALAPPDATA%/Kuon Connect/events.json。只记录固定事件代码和时间，不写入账号、地址、密码、Cookie 或服务器返回原文。点击「清空」移除历史事件。
 
-## 构建和验证
+## 持续集成与发版
+
+- 在 `develop` 开发，验证通过后合并到 `main`。分支推送和拉取请求只运行构建和测试，产物保存在 [Actions](https://github.com/lissettecarlr/kuon-connect/actions)。
+- 版本来源为 `pubspec.yaml` 中的 `version`。每次升级都要递增加号后的 Android versionCode，例如从 `0.2.0+2` 更新为 `0.2.1+3`。
+- 在 `main` 的发布提交上创建并推送与版本一致的 `v主版本.次版本.修订号` 标签。工作流检查标签指向的提交是否已合入 `main`。三端构建和校验全部成功后，自动创建 GitHub Release，附上 ZIP、DEB、APK 和 SHA-256 校验文件。
+- Android 正式签名使用 Actions Secrets 中的 `ANDROID_KEYSTORE_BASE64` 和 `ANDROID_KEYSTORE_PASSWORD`。PKCS#12 别名为 `kuon`。签名步骤校验固定证书指纹。不要提交签名文件或密码。
+
+### 在 Linux 上构建 Ubuntu 和 Android 版本
+
+在项目根目录运行 `bash ubuntu/package.sh 0.2.0` 可生成 DEB。安装后可用 `xvfb-run -a /usr/bin/python3 ubuntu/smoke.py` 验证桌面窗口。
+
+Android 构建使用 JDK 17、Android SDK 35、Build Tools 35.0.0、Android NDK 及常用 GNU 构建工具。设置 `ANDROID_HOME`、`ANDROID_NDK_HOME` 后依次运行 `bash android/native.sh` 和 `bash android/package.sh 0.2.0`。本地测试签名可运行 `GITHUB_REF_TYPE=branch GITHUB_REF=refs/heads/develop bash android/sign.sh 0.2.0`。依赖来源、版本和摘要见 [native.sh](android/native.sh)。
+
+### 在 Windows 上构建和验证
 
 本机使用 Flutter 3.50.4、Dart 3.14.4、Zig 0.14.1 和 Scoop 的 OpenConnect 9.21 x64。构建脚本使用 Flutter assemble 生成 Windows AOT 和资源，通过 Zig 的 C 工具链链接自定义 Win32 窗口，使用 Flutter 官方 Windows 引擎。无需安装 Visual Studio。原生接口声明见 native/openconnect.h，上游为 https://gitlab.com/openconnect/openconnect/-/tree/v9.21 。
 
@@ -53,4 +84,8 @@ Kuon Connect 是一款基于 Flutter 和 [OpenConnect](https://gitlab.com/openco
 
 可选的 --check-gateway 参数使用本地最近一条地址和用户名发起一次真实认证，收到密码请求即取消，不会读取或提交密码。退出码 0 表示收到了密码表单并已取消，20 表示缺少配置或启动失败，21 表示取消异常，22 表示本地异常，其他非零值表示网络或认证流程未到密码步骤。仅对获准测试的网关使用。
 
-此构建未签名，面向本机测试。分发前需核验所有依赖的许可证与源码提供义务、签名、运行库和驱动，实测路由、DNS、异常断线重连与退出恢复。本版没有常驻服务，授权后的界面进程以管理员权限运行，请仅从受信任的完整目录启动。
+Windows 版本没有常驻服务，授权后的界面进程以管理员权限运行，请仅从受信任的完整目录启动。
+
+## 许可
+
+本项目自有代码使用 [MIT 许可证](LICENSE)。OpenConnect 及其 Java 绑定遵循 [LGPL 2.1](native/COPYING.LGPL)，其他第三方组件保留各自的许可。对外分发前请核验第三方许可和对应源码提供义务。

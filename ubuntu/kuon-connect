@@ -26,8 +26,9 @@ def endpoint(value):
 
 
 class Client(Gtk.Window):
-    def __init__(self):
+    def __init__(self, profile=PROFILE):
         super().__init__(title='Kuon Connect')
+        self.profile = profile
         self.set_default_size(380, -1)
         self.set_icon_name('kuon-connect')
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
@@ -41,7 +42,7 @@ class Client(Gtk.Window):
             box.add(field)
         self.fields[2].set_visibility(False)
         try:
-            data = json.loads(PROFILE.read_text())
+            data = json.loads(self.profile.read_text())
             self.fields[0].set_text(data['server'])
             self.fields[1].set_text(data['user'])
         except (OSError, ValueError, TypeError, KeyError):
@@ -74,10 +75,11 @@ class Client(Gtk.Window):
             server = endpoint(server)
             if not user.strip() or not password or len(password.encode()) > 2048:
                 raise ValueError
-            PROFILE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            PROFILE.write_text(json.dumps(dict(server=server, user=user)))
+            self.profile.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            self.profile.write_text(json.dumps(dict(server=server, user=user)))
             self.proc = subprocess.Popen(
-                ['/usr/bin/pkexec', '/usr/lib/kuon-connect/tunnel', server, user],
+                ['/usr/bin/pkexec', '--disable-internal-agent',
+                 '/usr/lib/kuon-connect/tunnel', server, user],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             self.proc.stdin.write(password.encode() + b'\n')
             self.proc.stdin.flush()
@@ -120,5 +122,6 @@ class Client(Gtk.Window):
 
 if __name__ == '__main__':
     os.umask(0o077)
-    Client().show_all()
+    window = Client()
+    window.show_all()
     Gtk.main()
