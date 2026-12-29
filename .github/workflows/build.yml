@@ -67,3 +67,68 @@ jobs:
           key: android-arm64-${{ hashFiles('android/native.sh') }}
       - if: steps.native.outputs.cache-hit != 'true'
         run: bash android/native.sh
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: bash android/package.sh '${{ needs.version.outputs.version }}'
+      - name: Sign and verify APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ (github.ref_type == 'tag' || github.ref == 'refs/heads/main') && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ (github.ref_type == 'tag' || github.ref == 'refs/heads/main') && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+        run: bash android/sign.sh '${{ needs.version.outputs.version }}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/*.apk
+          if-no-files-found: error
+
+  ubuntu:
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash ubuntu/package.sh '${{ needs.version.outputs.version }}'
+      - name: Install and smoke test the desktop client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ./dist/*.deb xvfb xauth
+          test -x /usr/sbin/openconnect
+          test -x /usr/share/vpnc-scripts/vpnc-script
+          test -x /usr/bin/pkexec
+          /usr/bin/python3 -m py_compile ubuntu/tunnel ubuntu/kuon-connect
+          xvfb-run -a /usr/bin/python3 ubuntu/smoke.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ubuntu
+          path: dist/*.deb
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [version, windows, ubuntu, android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Publish verified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          cd assets
+          prefix="KuonConnect-$VERSION"
+          packages=("$prefix-win-x64.zip" "$prefix-ubuntu-amd64.deb" "$prefix-android-arm64.apk")
+          sha256sum "${packages[@]}" > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Kuon Connect $GITHUB_REF_NAME" --generate-notes \
+            --notes "Windows x64 ZIP · Ubuntu amd64 DEB · Android ARM64 APK (Android 8+). Windows 未签名。Ubuntu 和 Android 为实验版，尚未完成真机 VPN 连通性验证。安装说明与支持范围见 README。" \
+            "${packages[@]}" SHA256SUMS.txt

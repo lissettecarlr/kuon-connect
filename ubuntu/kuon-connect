@@ -1,0 +1,124 @@
+#!/usr/bin/python3 -I
+"""GTK frontend. The privileged tunnel process is installed under /usr/lib."""
+import json
+import os
+import subprocess
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import GLib, Gtk
+
+PROFILE = Path(GLib.get_user_config_dir()) / "kuon-connect" / "profile.json"
+
+
+def endpoint(value):
+    value = value.strip()
+    if '://' not in value:
+        value = 'https://' + value
+    u = urlsplit(value)
+    if (u.scheme != 'https' or not u.hostname or u.username is not None or
+            u.query or u.fragment or u.port == 0 or '\\' in value or
+            any(c.isspace() or ord(c) < 32 for c in value)):
+        raise ValueError
+    return value
+
+
+class Client(Gtk.Window):
+    def __init__(self):
+        super().__init__(title='Kuon Connect')
+        self.set_default_size(380, -1)
+        self.set_icon_name('kuon-connect')
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.set_border_width(24)
+        self.add(box)
+        self.fields = []
+        for label in ['服务器地址', '用户名', '密码']:
+            field = Gtk.Entry(placeholder_text=label)
+            field.set_activates_default(True)
+            self.fields.append(field)
+            box.add(field)
+        self.fields[2].set_visibility(False)
+        try:
+            data = json.loads(PROFILE.read_text())
+            self.fields[0].set_text(data['server'])
+            self.fields[1].set_text(data['user'])
+        except (OSError, ValueError, TypeError, KeyError):
+            pass
+        self.status = Gtk.Label(label='未连接', xalign=0)
+        self.status.set_line_wrap(True)
+        box.add(self.status)
+        self.action = Gtk.Button(label='连接')
+        self.action.get_style_context().add_class('suggested-action')
+        self.action.set_can_default(True)
+        self.action.connect('clicked', self.toggle)
+        box.add(self.action)
+        self.action.grab_default()
+        self.proc = None
+        self.connect('destroy', self.close)
+
+    def close(self, *_):
+        if self.proc:
+            self.proc.stdin.close()
+        Gtk.main_quit()
+
+    def toggle(self, *_):
+        if self.proc:
+            self.proc.stdin.close()
+            self.action.set_sensitive(False)
+            self.status.set_text('正在断开…')
+            return
+        server, user, password = [e.get_text() for e in self.fields]
+        try:
+            server = endpoint(server)
+            if not user.strip() or not password or len(password.encode()) > 2048:
+                raise ValueError
+            PROFILE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            PROFILE.write_text(json.dumps(dict(server=server, user=user)))
+            self.proc = subprocess.Popen(
+                ['/usr/bin/pkexec', '/usr/lib/kuon-connect/tunnel', server, user],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            self.proc.stdin.write(password.encode() + b'\n')
+            self.proc.stdin.flush()
+        except ValueError:
+            self.status.set_text('请检查 HTTPS 地址、用户名和密码。')
+            return
+        except OSError:
+            if self.proc:
+                self.proc.stdin.close()
+                self.proc = None
+            self.status.set_text('无法启动，请检查安装和系统权限。')
+            return
+        self.fields[2].set_text('')
+        for field in self.fields:
+            field.set_sensitive(False)
+        self.action.set_label('断开')
+        self.status.set_text('正在连接，请确认系统授权…')
+        GLib.io_add_watch(self.proc.stdout, GLib.IO_IN | GLib.IO_HUP, self.progress)
+        GLib.timeout_add(400, self.poll)
+
+    def progress(self, stream, condition):
+        if stream.readline() == b'up\n' and self.proc and not self.proc.stdin.closed:
+            self.status.set_text('已连接')
+        return False
+
+    def poll(self):
+        if self.proc.poll() is None:
+            return True
+        self.status.set_text('已断开' if self.proc.stdin.closed else
+                             '连接失败或已中断，请检查地址、账号和系统授权。')
+        self.proc.stdin.close()
+        self.proc.stdout.close()
+        self.proc = None
+        for field in self.fields:
+            field.set_sensitive(True)
+        self.action.set_label('连接')
+        self.action.set_sensitive(True)
+        return False
+
+
+if __name__ == '__main__':
+    os.umask(0o077)
+    Client().show_all()
+    Gtk.main()
