@@ -148,8 +148,8 @@ public final class Tunnel extends VpnService {
             boolean routed = false;
             for (String route : info.splitIncludes) {
                 if (route.contains(":")) continue;
-                String[] cidr = route.split("/");
-                b.addRoute(cidr[0], cidr.length == 2 ? Integer.parseInt(cidr[1]) : 32);
+                Route cidr = new Route(route);
+                b.addRoute(cidr.address, cidr.prefix);
                 routed = true;
             }
             if (!routed) b.addRoute("0.0.0.0", 0);

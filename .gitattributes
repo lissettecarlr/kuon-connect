@@ -4,3 +4,5 @@
 *.ico binary
 *.png binary
 *.yml text eol=lf
+ubuntu/kuon-connect text eol=lf
+ubuntu/tunnel text eol=lf

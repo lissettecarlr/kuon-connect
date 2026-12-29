@@ -24,7 +24,7 @@ __pycache__/
 # Android signing keys and local SDK settings
 *.jks
 *.keystore
-*.p12
+*.dpapi
 local.properties
 *.apk
 *.aab
