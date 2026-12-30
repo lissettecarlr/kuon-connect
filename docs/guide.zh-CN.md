@@ -14,7 +14,7 @@ Kuon Connect 是一款基于 [OpenConnect](https://gitlab.com/openconnect/openco
 | Ubuntu 24.04 amd64 | `*-ubuntu-amd64.deb` | GTK 3 与随包提供的同源限制版 OpenConnect 9.21。需要图形桌面、系统授权代理和 TUN 设备。 |
 | Android 8.0 及以上 ARM64 | `*-android-arm64.apk` | Android VpnService 与 OpenConnect 9.21 JNI。支持 IPv4 隧道和 IPv4 包含路由。遇到排除路由或 IPv6 包含路由时结束连接。 |
 
-Ubuntu 和 Android 仍需继续设备回归。Ubuntu 密码仅用于本次连接，已经通过隔离 ocserv 隧道和流量测试。Android 0.2.1 已在华为平板建立 VPN 隧道；0.3.0 开发版提供 Android Keystore 可选密码保存、分步骤连接和连接状态页，待真机回归。请先在获准使用的测试环境验证。
+Ubuntu 和 Android 仍需继续设备回归。Ubuntu 密码仅用于本次连接，已经通过隔离 ocserv 隧道和流量测试。Android 0.3.0 已在华为平板建立真实 VPN 隧道并验证分步骤连接、连接状态页、横竖屏切换和设置页。手机版适配使用平板模拟手机尺寸验证，仍需更多实体手机测试。请先在获准使用的测试环境验证。
 
 ### Ubuntu
 
@@ -86,7 +86,7 @@ Android 构建使用 JDK 17、Android SDK 35、Build Tools 35.0.0、Android NDK 
 
 可选的 --check-gateway 参数使用本地最近一条地址和用户名发起一次真实认证，收到密码请求即取消，不会读取或提交密码。退出码 0 表示收到了密码表单并已取消，20 表示缺少配置或启动失败，21 表示取消异常，22 表示本地异常，其他非零值表示网络或认证流程未到密码步骤。仅对获准测试的网关使用。
 
-Windows 版本没有常驻服务，授权后的界面进程以管理员权限运行，请仅从受信任的完整目录启动。
+Windows 版本没有常驻服务，授权后的界面进程以管理员权限运行，请将完整目录放在普通用户无法修改的受保护目录（例如由管理员复制到 Program Files 子目录）中再运行。
 
 ## 许可
 

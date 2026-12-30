@@ -170,5 +170,5 @@ jobs:
           sha256sum --check SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Kuon Connect $GITHUB_REF_NAME" --generate-notes \
-            --notes "Windows x64 ZIP · Ubuntu amd64 DEB · Android ARM64 APK (Android 8+). Windows 未签名。Ubuntu 和 Android 为实验版，尚未完成真机 VPN 连通性验证。安装说明与支持范围见 README。" \
+            --notes "Windows x64 ZIP · Ubuntu amd64 DEB · Android ARM64 APK (Android 8+). Windows EXE 未签名，请安装到权限受保护的目录。Ubuntu 已通过隔离 ocserv 实际隧道测试，Android 已在华为平板验证真实连接和自适应界面，更多设备需继续验证。附对应源码与 SHA-256 校验文件。安装说明见 README。" \
             "${packages[@]}" SHA256SUMS.txt

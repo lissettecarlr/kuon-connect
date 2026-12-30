@@ -18,7 +18,16 @@ Kuon Connect 基于 [OpenConnect](https://www.infradead.org/openconnect/) VPN �
 | **连接状态** | **通用设置** |
 | <img src="docs/screenshots/windows-connected.png" width="400" alt="连接状态界面"> | <img src="docs/screenshots/windows-settings.png" width="400" alt="通用设置界面"> |
 
-以上截图由实际 Windows 界面组件渲染，使用示例域名、账号和模拟连接数据。[查看连接恢复设置](docs/screenshots/windows-recovery.png)。
+以上 Windows 截图由实际界面组件渲染，使用示例域名、账号和模拟连接数据。[查看连接恢复设置](docs/screenshots/windows-recovery.png)。
+
+
+### Android 响应式界面
+
+| 平板横屏（华为真机） | 手机竖屏（平板模拟手机尺寸） |
+| :---: | :---: |
+| <img src="docs/screenshots/android-tablet.png" width="560" alt="Android 平板横屏"> | <img src="docs/screenshots/android-phone.png" width="205" alt="Android 手机竖屏"> |
+
+不同设备使用自适应布局，连接流程统一为服务器、用户名、身份验证和连接详情。两张截图均由实际 Android 应用渲染，不包含真实服务器或账号。
 
 ## 功能
 
@@ -26,7 +35,7 @@ Kuon Connect 基于 [OpenConnect](https://www.infradead.org/openconnect/) VPN �
 - Windows 和 Android 支持按需记住密码，分别通过 Windows 凭据管理器和 Android Keystore 保护。
 - Windows 支持托盘驻留、登录系统后启动、自动连接、异常断线恢复和网络唤醒恢复。
 - 默认拒绝无法通过证书验证的网关。
-- Windows 事件日志仅记录固定事件类型和时间。
+- Windows 和 Android 的连接诊断仅记录固定事件类型和时间；Android 支持中英文界面、多个常用服务器、横竖屏及手机布局。
 
 ## 下载与安装
 
@@ -38,9 +47,9 @@ Kuon Connect 基于 [OpenConnect](https://www.infradead.org/openconnect/) VPN �
 | Ubuntu 24.04 amd64（实验版） | `*-ubuntu-amd64.deb` | `sudo apt install ./KuonConnect-*-ubuntu-amd64.deb` |
 | Android 8+ ARM64（实验版） | `*-android-arm64.apk` | 安装 APK，首次连接时授权系统 VPN |
 
-打开客户端，输入 VPN 服务端 HTTPS 地址、用户名及密码，按系统提示授权即可连接。Windows 构建未进行代码签名，请从可信来源获取并将完整程序目录保存在受信任的位置。
+打开客户端，输入 VPN 服务端 HTTPS 地址、用户名及密码，按系统提示授权即可连接。Windows 构建未进行代码签名。请校验文件并将完整程序目录保存在受权限保护的位置（例如由管理员写入的 Program Files 子目录），避免普通用户或其他进程篡改授权后加载的程序文件。
 
-Ubuntu 已通过隔离网络的 ocserv 隧道与分流流量测试。Android 的 v0.2.1 已在华为平板建立真实 VPN 隧道，v0.3.0 开发版采用与 Windows 一致的分步骤交互，需继续真机回归。Ubuntu 仅保存地址和用户名，Android 当前仅支持 IPv4 隧道。当前版本暂不支持 SSO、MFA、认证分组选择及设备合规检查。请在获准使用的测试网络中使用。
+Ubuntu 已通过隔离网络的 ocserv 隧道与分流流量测试。Android v0.3.0 已在华为平板完成登录、建立真实 VPN 隧道、连接详情显示和横竖屏切换；手机版布局通过平板模拟手机尺寸验证。不同设备及网络环境仍需继续验证。Ubuntu 仅保存地址和用户名，Android 当前仅支持 IPv4 隧道。当前版本暂不支持 SSO、MFA、认证分组选择及设备合规检查。请在获准使用的测试网络中使用。
 
 ## 技术架构
 

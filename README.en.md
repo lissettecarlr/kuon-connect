@@ -15,7 +15,15 @@ Kuon Connect connects to AnyConnect-compatible gateways, including ocserv, using
 | **Connected** | **Settings** |
 | <img src="docs/screenshots/windows-connected.png" width="400" alt="Connection status"> | <img src="docs/screenshots/windows-settings.png" width="400" alt="General settings"> |
 
-The screenshots are rendered from the actual Windows UI with example credentials and simulated connection state.
+The Windows screenshots use example credentials and simulated connection state.
+
+### Android responsive layout
+
+| Tablet landscape (physical Huawei device) | Phone portrait (simulated on the tablet) |
+| :---: | :---: |
+| <img src="docs/screenshots/android-tablet.png" width="560" alt="Android tablet layout"> | <img src="docs/screenshots/android-phone.png" width="205" alt="Android phone layout"> |
+
+Both Android captures come from the running application with empty credentials.
 
 ## Features
 
@@ -34,9 +42,9 @@ Download the appropriate package from [Releases](https://github.com/lissettecarl
 | Ubuntu 24.04 amd64 (experimental) | DEB | Run `sudo apt install ./KuonConnect-*-ubuntu-amd64.deb`. |
 | Android 8+ ARM64 (experimental) | APK | Install the APK and grant system VPN permission when connecting. |
 
-Ubuntu has passed isolated ocserv tunnel and traffic tests. Android v0.2.1 established a real VPN tunnel on a Huawei tablet. The v0.3.0 development version aligns Android with the Windows connection flow and requires further device testing. Ubuntu remembers server addresses and usernames only. Android supports IPv4 tunnels. Group selection, SSO, MFA and device compliance checks are currently unsupported.
+Ubuntu has passed isolated ocserv tunnel and traffic tests. Android v0.3.0 was exercised on a Huawei tablet with a real authenticated VPN tunnel, connection details and orientation changes. Phone layout was tested with simulated phone display dimensions on the tablet. Additional devices and environments still require validation. Ubuntu remembers server addresses and usernames only. Android supports IPv4 tunnels. Group selection, SSO, MFA and device compliance checks are currently unsupported.
 
-Windows binaries are unsigned. Use a trusted installation directory and connect only to trusted, authorized gateways.
+Windows binaries are unsigned. Verify the checksums and place the complete application in an administrator-protected directory, such as a subdirectory of Program Files, before elevating it. Connect only to trusted, authorized gateways.
 
 ## Development
 
