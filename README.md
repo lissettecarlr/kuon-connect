@@ -47,7 +47,7 @@ Ubuntu 和 Android 尚未完成真实设备 VPN 连通性、DNS 和路由验证�
 | 组件 | 技术 |
 | --- | --- |
 | Windows | Flutter、Dart FFI、Win32、OpenConnect、Wintun |
-| Ubuntu | Python、GTK 3、系统 OpenConnect |
+| Ubuntu | Python、GTK 3、同源限制版 OpenConnect |
 | Android | Java、Android VpnService、OpenConnect JNI |
 
 仓库包含界面、连接逻辑、平台适配、测试代码和自动化构建。日常开发在 `develop`，稳定版本合入 `main`，推送对应版本的 `vX.Y.Z` 标签后自动构建并发布三端产物。
@@ -63,3 +63,5 @@ Ubuntu 和 Android 尚未完成真实设备 VPN 连通性、DNS 和路由验证�
 ## 许可证
 
 项目自有代码采用 [MIT](LICENSE)。OpenConnect 及其 Java 绑定采用 [LGPL 2.1](native/COPYING.LGPL)，其他第三方组件保留各自许可证。项目与 Cisco 无关联。
+
+第三方组件来源与许可证见 [组件清单](docs/THIRD_PARTY.md)，后续开发计划见 [路线图](docs/ROADMAP.md)。

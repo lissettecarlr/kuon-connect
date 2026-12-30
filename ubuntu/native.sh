@@ -13,7 +13,7 @@ make -j"$(nproc)" openconnect
 strip openconnect
 cp openconnect "$dest/"
 mkdir -p "$dest/sources"
-cp "$work/openconnect-9.21.tar.gz" "$work/openconnect-9.21-same-origin.patch" "$dest/sources/"
+cp "$work/openconnect-9.21.tar.gz" "$work"/*.patch "$dest/sources/"
 cp COPYING.LGPL "$dest/"
 ldd "$dest/openconnect"
 "$dest/openconnect" --version

@@ -9,6 +9,14 @@ client_ns="kuon-client-$$"
 server_link="ks$$"
 client_link="kc$$"
 cleanup() {
+    local status=$?
+    if ((status != 0)); then
+        for log in "$work/client.log" "$work/server.log"; do
+            [[ ! -f "$log" ]] || cat "$log"
+        done
+        ip -n "$client_ns" addr show || true
+        ip -n "$client_ns" route show || true
+    fi
     for ns in "$client_ns" "$server_ns"; do
         if ip netns list | awk '{print $1}' | grep -Fxq "$ns"; then
             local pids
@@ -25,6 +33,8 @@ cleanup() {
     rm -rf "$work"
 }
 trap cleanup EXIT
+test -c /dev/net/tun || modprobe tun
+test -c /dev/net/tun
 ip netns add "$server_ns"
 ip netns add "$client_ns"
 ip link add "$server_link" type veth peer name "$client_link"
@@ -75,6 +85,10 @@ printf 'synthetic-password\n' | ip netns exec "$client_ns" "$client_binary" \
     https://198.18.0.1:4443 > "$work/client.log" 2>&1 || {
         cat "$work/client.log" "$work/server.log"; exit 1;
     }
+for _ in $(seq 1 20); do
+    if ip -n "$client_ns" link show kuon-ci >/dev/null 2>&1; then break; fi
+    sleep 0.5
+done
 ip -n "$client_ns" addr show kuon-ci | grep -F 'inet 10.55.0.'
 ip -n "$client_ns" route get 10.77.0.1 | grep -F 'dev kuon-ci'
 ip netns exec "$client_ns" ping -c 2 -W 2 10.77.0.1

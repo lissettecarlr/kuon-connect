@@ -11,7 +11,7 @@ Kuon Connect 是一款基于 [OpenConnect](https://gitlab.com/openconnect/openco
 | 平台 | 安装包 | 实现与支持范围 |
 | --- | --- | --- |
 | Windows 11 x64 | `*-win-x64.zip` | Flutter、OpenConnect 9.21、Wintun。支持系统凭据、托盘、开机启动和断线恢复。EXE 未签名。 |
-| Ubuntu 24.04 amd64 | `*-ubuntu-amd64.deb` | GTK 3 与发行版提供的 OpenConnect。需要图形桌面、系统授权代理和 TUN 设备。 |
+| Ubuntu 24.04 amd64 | `*-ubuntu-amd64.deb` | GTK 3 与随包提供的同源限制版 OpenConnect 9.21。需要图形桌面、系统授权代理和 TUN 设备。 |
 | Android 8.0 及以上 ARM64 | `*-android-arm64.apk` | Android VpnService 与 OpenConnect 9.21 JNI。支持 IPv4 隧道和 IPv4 包含路由。遇到排除路由或 IPv6 包含路由时结束连接。 |
 
 Ubuntu 和 Android 为实验版，密码仅用于本次连接。自动构建检查不包含真实网关登录、DNS、路由和断线恢复验证。请先在获准使用的测试环境验证。
@@ -61,24 +61,24 @@ Ubuntu 和 Android 为实验版，密码仅用于本次连接。自动构建检�
 
 - 在 `develop` 开发，验证通过后合并到 `main`。分支推送和拉取请求只运行构建和测试，产物保存在 [Actions](https://github.com/lissettecarlr/kuon-connect/actions)。
 - 版本来源为 `pubspec.yaml` 中的 `version`。每次升级都要递增加号后的 Android versionCode，例如从 `0.2.0+2` 更新为 `0.2.1+3`。
-- 在 `main` 的发布提交上创建并推送与版本一致的 `v主版本.次版本.修订号` 标签。工作流检查标签指向的提交是否已合入 `main`。三端构建和校验全部成功后，自动创建 GitHub Release，附上 ZIP、DEB、APK 和 SHA-256 校验文件。
+- 在 `main` 的发布提交上创建并推送与版本一致的 `v主版本.次版本.修订号` 标签。工作流检查标签指向的提交是否已合入 `main`。三端构建和校验全部成功后，自动创建 GitHub Release，附上 ZIP、DEB、APK、对应第三方源码包和 SHA-256 校验文件。
 - Android 正式签名使用 Actions Secrets 中的 `ANDROID_KEYSTORE_BASE64` 和 `ANDROID_KEYSTORE_PASSWORD`。PKCS#12 别名为 `kuon`。签名步骤校验固定证书指纹。不要提交签名文件或密码。
 
 ### 在 Linux 上构建 Ubuntu 和 Android 版本
 
-在项目根目录运行 `bash ubuntu/package.sh 0.2.0` 可生成 DEB。安装后可用 `xvfb-run -a /usr/bin/python3 ubuntu/smoke.py` 验证桌面窗口。
+安装 libgnutls28-dev、libxml2-dev、zlib1g-dev、liblz4-dev、pkg-config 和 GNU 构建工具。在项目根目录依次运行 `bash ubuntu/native.sh` 和 `bash ubuntu/package.sh 0.2.1` 可生成 DEB。安装后可用 `xvfb-run -a /usr/bin/python3 ubuntu/smoke.py` 验证桌面窗口。
 
-Android 构建使用 JDK 17、Android SDK 35、Build Tools 35.0.0、Android NDK 及常用 GNU 构建工具。设置 `ANDROID_HOME`、`ANDROID_NDK_HOME` 后依次运行 `bash android/native.sh` 和 `bash android/package.sh 0.2.0`。本地测试签名可运行 `GITHUB_REF_TYPE=branch GITHUB_REF=refs/heads/develop bash android/sign.sh 0.2.0`。依赖来源、版本和摘要见 [native.sh](../android/native.sh)。
+Android 构建使用 JDK 17、Android SDK 35、Build Tools 35.0.0、Android NDK 及常用 GNU 构建工具。设置 `ANDROID_HOME`、`ANDROID_NDK_HOME` 后依次运行 `bash android/native.sh` 和 `bash android/package.sh 0.2.1`。本地测试签名可运行 `GITHUB_REF_TYPE=branch GITHUB_REF=refs/heads/develop bash android/sign.sh 0.2.1`。依赖来源、版本和摘要见 [native.sh](../android/native.sh)。
 
 ### 在 Windows 上构建和验证
 
-本机使用 Flutter 3.50.4、Dart 3.14.4、Zig 0.14.1 和 Scoop 的 OpenConnect 9.21 x64。构建脚本使用 Flutter assemble 生成 Windows AOT 和资源，通过 Zig 的 C 工具链链接自定义 Win32 窗口，使用 Flutter 官方 Windows 引擎。无需安装 Visual Studio。原生接口声明见 [native/openconnect.h](../native/openconnect.h)，上游为 https://gitlab.com/openconnect/openconnect/-/tree/v9.21 。
+使用 Flutter 3.50.4、Dart 3.14.4、Zig 0.14.1，以及通过 MSYS2 MINGW64 构建的 OpenConnect 9.21 x64。同源限制补丁在三个平台统一应用。构建脚本使用 Flutter assemble 生成 Windows AOT 和资源，通过 Zig 的 C 工具链链接自定义 Win32 窗口，使用 Flutter 官方 Windows 引擎。无需安装 Visual Studio。原生接口声明见 [native/openconnect.h](../native/openconnect.h)，上游为 https://gitlab.com/openconnect/openconnect/-/tree/v9.21 。
 
-在项目根目录使用 PowerShell 7。默认查找 .tools/flutter 和 .tools/zig/ziglang/zig.exe，也可设置 FLUTTER_ROOT 并把 zig.exe 加入 PATH。构建前退出旧版应用。可用 -OpenConnect 指定包含 DLL 与 vpnc-script-win.js 的目录。已缓存依赖时支持 -Offline。
+先按 [构建工作流](../.github/workflows/build.yml) 安装 MSYS2 依赖，在 MINGW64 shell 运行 `bash tool/windows-native.sh`，再使用 `tool/windows-ci.ps1 -Version 0.2.1` 下载并校验路由脚本和 Wintun、构建及测试完整 Windows 包。在项目根目录使用 PowerShell 7。默认查找 .tools/flutter 和 .tools/zig/ziglang/zig.exe，也可设置 FLUTTER_ROOT 并把 zig.exe 加入 PATH。构建前退出旧版应用。可用 -OpenConnect 指定包含 DLL 与 vpnc-script-win.js 的目录。已缓存依赖时支持 -Offline。
 
     ./tool/build.ps1
     ./.tools/flutter/bin/dart.bat analyze lib test
-    ./.tools/flutter/bin/flutter.bat test --no-pub --dart-define=APP_VERSION=0.2.0
+    ./.tools/flutter/bin/flutter.bat test --no-pub --dart-define=APP_VERSION=0.2.1
     ./.tools/zig/ziglang/zig.exe cc -target x86_64-windows-gnu -O2 test/preferences_win.c -ladvapi32 -o build/prefs-test.exe
     ./build/prefs-test.exe
     ./.tools/zig/ziglang/zig.exe cc -target x86_64-windows-gnu -O2 test/network_win.c -liphlpapi -lws2_32 -o build/network-test.exe
@@ -90,4 +90,4 @@ Windows 版本没有常驻服务，授权后的界面进程以管理员权限运
 
 ## 许可
 
-本项目自有代码使用 [MIT 许可证](../LICENSE)。OpenConnect 及其 Java 绑定遵循 [LGPL 2.1](../native/COPYING.LGPL)，其他第三方组件保留各自的许可。对外分发前请核验第三方许可和对应源码提供义务。
+本项目自有代码使用 [MIT 许可证](../LICENSE)。OpenConnect 及其 Java 绑定遵循 [LGPL 2.1](../native/COPYING.LGPL)，其他第三方组件保留各自的许可。组件来源、许可及源码包说明见 [第三方组件清单](THIRD_PARTY.md)。

@@ -8,7 +8,7 @@ sources=$root/build/windows-sources
 work=$(mktemp -d)
 mkdir -p "$dest" "$sources"
 bash tool/openconnect-source.sh "$work"
-cp "$work/openconnect-9.21.tar.gz" "$work/openconnect-9.21-same-origin.patch" "$sources/"
+cp "$work/openconnect-9.21.tar.gz" "$work"/*.patch "$sources/"
 cd "$work/openconnect-9.21"
 ./configure --host=x86_64-w64-mingw32 --with-gnutls --without-openssl \
     --enable-shared --disable-static --disable-nsis-installer --disable-docs --disable-nls \

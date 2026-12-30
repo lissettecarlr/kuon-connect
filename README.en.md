@@ -40,10 +40,12 @@ Windows binaries are unsigned. Use a trusted installation directory and connect 
 
 ## Development
 
-Windows uses Flutter, Dart FFI and Win32 with OpenConnect and Wintun. Ubuntu uses GTK 3 and the distribution's OpenConnect package. Android uses Java, VpnService and OpenConnect JNI. The repository includes build scripts, tests and releases triggered by version tags on main. See the [Chinese build and usage guide](docs/guide.zh-CN.md) for details.
+Windows uses Flutter, Dart FFI and Win32 with OpenConnect and Wintun. Ubuntu uses GTK 3 and the packaged origin-restricted OpenConnect client. Android uses Java, VpnService and OpenConnect JNI. The repository includes build scripts, tests and releases triggered by version tags on main. See the [Chinese build and usage guide](docs/guide.zh-CN.md) for details.
 
 Please report vulnerabilities privately following the [security policy](SECURITY.md). Use fictional server addresses and accounts when reporting issues.
 
 ## License
 
 Kuon Connect's own code is licensed under [MIT](LICENSE). OpenConnect and its Java bindings are licensed under [LGPL 2.1](native/COPYING.LGPL). Third-party components retain their respective licenses. Kuon Connect is not affiliated with Cisco.
+
+See the [third-party components](docs/THIRD_PARTY.md) and [roadmap](docs/ROADMAP.md) for details.

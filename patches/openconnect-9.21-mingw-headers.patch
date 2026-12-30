@@ -1,0 +1,18 @@
+--- a/compat.c
++++ b/compat.c
+@@ -27,7 +27,14 @@
+ #include <inttypes.h>
+ 
+ #ifdef _WIN32
+-#include <sec_api/stdlib_s.h> /* errno_t, size_t */
++/* Recent MinGW-w64 exposes secure CRT declarations through stdlib.h. */
++#if defined(__has_include)
++# if __has_include(<sec_api/stdlib_s.h>)
++#  include <sec_api/stdlib_s.h>
++# endif
++#else
++# include <sec_api/stdlib_s.h>
++#endif
+ #ifndef HAVE_GETENV_S_DECL
+ errno_t getenv_s(
+ 	size_t     *ret_required_buf_size,
