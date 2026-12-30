@@ -5,7 +5,7 @@
   <p><a href="README.md">简体中文</a> · <a href="https://github.com/lissettecarlr/kuon-connect/releases">Downloads</a></p>
 </div>
 
-Kuon Connect connects to AnyConnect-compatible gateways, including ocserv, using username and password authentication. The current interface is in Simplified Chinese.
+Kuon Connect connects to AnyConnect-compatible gateways, including ocserv, using username and password authentication. Windows and Ubuntu currently use Simplified Chinese; Android offers English and Simplified Chinese.
 
 ## Screenshots
 
@@ -20,7 +20,7 @@ The screenshots are rendered from the actual Windows UI with example credentials
 ## Features
 
 - Save server addresses and usernames.
-- On Windows, optionally store passwords in Windows Credential Manager and run from the system tray.
+- Optional password storage through Windows Credential Manager or Android Keystore. Windows can also run from the system tray.
 - Windows supports automatic startup, optional automatic connection, and reconnection after network interruption or wake.
 - Reject gateways that fail normal certificate validation.
 
@@ -34,7 +34,7 @@ Download the appropriate package from [Releases](https://github.com/lissettecarl
 | Ubuntu 24.04 amd64 (experimental) | DEB | Run `sudo apt install ./KuonConnect-*-ubuntu-amd64.deb`. |
 | Android 8+ ARM64 (experimental) | APK | Install the APK and grant system VPN permission when connecting. |
 
-Ubuntu and Android have passed build checks, but live VPN connectivity, DNS and routing on real devices still require validation. Both remember server addresses and usernames only. Android supports IPv4 tunnels. Group selection, SSO, MFA and device compliance checks are currently unsupported.
+Ubuntu has passed isolated ocserv tunnel and traffic tests. Android v0.2.1 established a real VPN tunnel on a Huawei tablet. The v0.3.0 development version aligns Android with the Windows connection flow and requires further device testing. Ubuntu remembers server addresses and usernames only. Android supports IPv4 tunnels. Group selection, SSO, MFA and device compliance checks are currently unsupported.
 
 Windows binaries are unsigned. Use a trusted installation directory and connect only to trusted, authorized gateways.
 

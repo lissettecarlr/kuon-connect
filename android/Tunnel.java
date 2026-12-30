@@ -1,60 +1,112 @@
 package com.kuon.connect;
 
-import android.app.*;
-import android.content.*;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
 import android.net.VpnService;
 import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
 import android.util.Base64;
-import java.io.*;
+import java.io.File;
+import java.io.IOException;
+import java.io.PrintWriter;
 import java.net.URI;
 import java.security.KeyStore;
 import java.util.Enumeration;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import org.infradead.libopenconnect.LibOpenConnect;
+import static com.kuon.connect.ConnectionState.Phase;
+import static com.kuon.connect.ConnectionState.Reason;
 
 public final class Tunnel extends VpnService {
     static { System.loadLibrary("openconnect"); }
-    static volatile boolean active;
-    static volatile String message = "未连接";
+    private static volatile ConnectionState state = ConnectionState.idle();
     private static volatile boolean stopping;
-    private static Session pending;
+    private static Session pending, running;
     private static Client current;
+    private Session owned;
+    private static final ArrayDeque<Event> journal = new ArrayDeque<>();
+
+    static final class Event {
+        final long at = System.currentTimeMillis();
+        final Phase phase;
+        final Reason reason;
+        Event(ConnectionState snapshot) { phase = snapshot.phase; reason = snapshot.reason; }
+    }
+    static synchronized List<Event> events() { return new ArrayList<>(journal); }
+    static synchronized void clearEvents() { journal.clear(); }
+    private static synchronized void record(ConnectionState next) {
+        state = next;
+        if(journal.size() >= 100) journal.removeFirst();
+        journal.addLast(new Event(next));
+    }
 
     private static final class Session {
+        final String server;
         final URI url;
         final String user;
         String password;
-        Session(URI url, String user, String password) {
+        boolean remember, submitted;
+        Reason failure = Reason.NETWORK;
+        Session(URI url, String user) {
             this.url = url;
+            this.server = url.toASCIIString();
             this.user = user;
-            this.password = password;
         }
     }
 
-    static synchronized void start(Context context, URI url, String user, String password) {
-        if (active) return;
-        active = true;
+    static ConnectionState snapshot() { return state; }
+
+    private static void publish(Session s, Phase phase, Reason reason) {
+        record(new ConnectionState(phase, reason, s.server, s.user, "", 0));
+    }
+
+    static synchronized boolean begin(Context context, URI url, String user) {
+        if (state.active()) return false;
         stopping = false;
-        message = "正在连接…";
-        pending = new Session(url, user, password);
+        pending = new Session(url, user);
+        publish(pending, Phase.CONTACT, Reason.NONE);
         try {
             context.startForegroundService(new Intent(context, Tunnel.class));
+            return true;
         } catch (RuntimeException e) {
+            publish(pending, Phase.ERROR, Reason.PERMISSION);
             pending = null;
-            active = false;
-            message = "无法启动 VPN 服务，请检查系统权限。";
+            return false;
         }
+    }
+
+    static synchronized boolean submit(String password, boolean remember) {
+        if (state.phase != Phase.PASSWORD || running == null || stopping ||
+            password == null || password.isEmpty() || password.length() > 2048) return false;
+        running.password = password;
+        running.remember = remember;
+        publish(running, Phase.AUTH, Reason.NONE);
+        Tunnel.class.notifyAll();
+        return true;
     }
 
     static synchronized void disconnect() {
+        if (!state.active()) return;
         stopping = true;
-        message = "正在断开…";
+        Session s = running != null ? running : pending;
+        if (s != null) publish(s, Phase.STOPPING, Reason.NONE);
+        Tunnel.class.notifyAll();
         if (current != null) current.cancel();
+    }
+
+    static synchronized void dismissError() {
+        if (state.phase == Phase.ERROR) state = ConnectionState.idle();
     }
 
     @Override public void onRevoke() { disconnect(); }
 
-    private void notifyState(String text) {
-        message = text;
+    private void notification(String text) {
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("vpn", "VPN", NotificationManager.IMPORTANCE_LOW));
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
@@ -69,14 +121,30 @@ public final class Tunnel extends VpnService {
         synchronized (Tunnel.class) {
             session = pending;
             pending = null;
+            if (session != null) { running = session; owned = session; }
         }
         if (session == null) {
-            if (!active) stopSelf(id);
+            if (!state.active()) stopSelf(id);
             return START_NOT_STICKY;
         }
-        notifyState("正在连接…");
-        new Thread(() -> run(session, id), "Kuon VPN").start();
+        try {
+            notification("正在连接 / Connecting");
+            new Thread(() -> run(session, id), "Kuon VPN").start();
+        } catch (RuntimeException e) {
+            synchronized (Tunnel.class) {
+                running = null;
+                publish(session, Phase.ERROR, Reason.PERMISSION);
+            }
+            stopSelf(id);
+        }
         return START_NOT_STICKY;
+    }
+
+    @Override public void onDestroy() {
+        synchronized (Tunnel.class) {
+            if (owned != null && owned == running) disconnect();
+        }
+        super.onDestroy();
     }
 
     private File systemRoots() throws Exception {
@@ -102,27 +170,67 @@ public final class Tunnel extends VpnService {
         boolean suppliedUser;
         Client(Session session) { this.session = session; }
         @Override public void onProgress(int level, String text) { }
-        @Override public int onValidatePeerCert(String reason) { return -1; }
+        @Override public int onValidatePeerCert(String reason) {
+            session.failure = Reason.CERTIFICATE;
+            return -1;
+        }
         @Override public void onProtectSocket(int fd) { if (!protect(fd)) cancel(); }
 
         @Override public int onProcessAuthForm(AuthForm form) {
             int port = session.url.getPort() < 0 ? 443 : session.url.getPort();
-            if (stopping || session.password == null || !session.url.getHost().equalsIgnoreCase(getDNSName())
-                || port != getPort()) return OC_FORM_RESULT_ERR;
-            boolean user = false, password = false;
+            if (stopping) return OC_FORM_RESULT_CANCELLED;
+            if (!session.url.getHost().equalsIgnoreCase(getDNSName()) || port != getPort()) {
+                session.failure = Reason.CERTIFICATE;
+                return OC_FORM_RESULT_ERR;
+            }
+            if (session.submitted) {
+                session.failure = Reason.AUTH;
+                return OC_FORM_RESULT_ERR;
+            }
+            FormOpt user = null, password = null;
             for (FormOpt o : form.opts) {
                 if (o.type == OC_FORM_OPT_HIDDEN || (o.flags & OC_FORM_OPT_IGNORE) != 0) continue;
-                if (o.type == OC_FORM_OPT_TEXT && "username".equalsIgnoreCase(o.name) && !user) {
-                    o.value = session.user;
-                    user = true;
-                } else if (o.type == OC_FORM_OPT_PASSWORD && "password".equalsIgnoreCase(o.name) && !password) {
-                    o.value = session.password;
-                    password = true;
-                } else return OC_FORM_RESULT_ERR;
+                if (o.type == OC_FORM_OPT_TEXT && "username".equalsIgnoreCase(o.name) && user == null)
+                    user = o;
+                else if (o.type == OC_FORM_OPT_PASSWORD && "password".equalsIgnoreCase(o.name) && password == null)
+                    password = o;
+                else {
+                    session.failure = Reason.UNSUPPORTED;
+                    return OC_FORM_RESULT_ERR;
+                }
             }
-            if (!password && (!user || suppliedUser)) return OC_FORM_RESULT_ERR;
-            if (password) session.password = null;
-            suppliedUser |= user;
+            if (user != null) {
+                if (suppliedUser && password == null) {
+                    session.failure = Reason.AUTH;
+                    return OC_FORM_RESULT_ERR;
+                }
+                user.value = session.user;
+                suppliedUser = true;
+            }
+            if (password == null) {
+                if (user != null) return OC_FORM_RESULT_OK;
+                session.failure = Reason.UNSUPPORTED;
+                return OC_FORM_RESULT_ERR;
+            }
+            synchronized (Tunnel.class) {
+                if (stopping) return OC_FORM_RESULT_CANCELLED;
+                publish(session, Phase.PASSWORD, Reason.NONE);
+                notification("需要密码 / Password required");
+                long deadline = SystemClock.elapsedRealtime() + 180000;
+                while (session.password == null && !stopping) {
+                    long remain = deadline - SystemClock.elapsedRealtime();
+                    if (remain <= 0) { session.failure = Reason.TIMEOUT; return OC_FORM_RESULT_ERR; }
+                    try { Tunnel.class.wait(remain); }
+                    catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return OC_FORM_RESULT_CANCELLED;
+                    }
+                }
+                if (stopping) return OC_FORM_RESULT_CANCELLED;
+                session.submitted = true;
+                session.failure = Reason.AUTH;
+                password.value = session.password;
+            }
             return OC_FORM_RESULT_OK;
         }
     }
@@ -139,11 +247,21 @@ public final class Tunnel extends VpnService {
             client.setCAFile(systemRoots().getAbsolutePath());
             client.disableIPv6();
             client.setDPD(30);
-            if (client.setProtocol("anyconnect") != 0 || client.parseURL(session.url.toASCIIString()) != 0
+            if (client.setProtocol("anyconnect") != 0 || client.parseURL(session.server) != 0
                 || client.obtainCookie() != 0 || stopping) return;
             int port = session.url.getPort() < 0 ? 443 : session.url.getPort();
-            if (!session.url.getHost().equalsIgnoreCase(client.getDNSName()) ||
-                port != client.getPort() || client.makeCSTPConnection() != 0 || stopping) return;
+            if (!session.submitted || !session.url.getHost().equalsIgnoreCase(client.getDNSName()) ||
+                port != client.getPort()) { session.failure = Reason.CERTIFICATE; return; }
+            Reason storage = Reason.NONE;
+            if (session.remember && !new Credentials(this).save(session.server, session.user, session.password))
+                storage = Reason.STORAGE;
+            session.password = null;
+            synchronized (Tunnel.class) {
+                if (stopping) return;
+                publish(session, Phase.TUNNEL, storage);
+            }
+            session.failure = Reason.ROUTES;
+            if (client.makeCSTPConnection() != 0 || stopping) return;
             LibOpenConnect.IPInfo info = client.getIPInfo();
             if (info == null || info.addr == null || !info.splitExcludes.isEmpty()) return;
             Builder b = new Builder().setSession("Kuon Connect").addAddress(info.addr, 32)
@@ -165,9 +283,15 @@ public final class Tunnel extends VpnService {
                 if (tun == null || client.setupTunFD(tun.detachFd()) != 0) return;
             }
             client.setupDTLS(60);
-            if (stopping) return;
-            notifyState("已连接");
-            client.mainloop(120, 10);
+            synchronized (Tunnel.class) {
+                if (stopping) return;
+                record(new ConnectionState(Phase.ONLINE, storage, session.server, session.user,
+                                           info.addr, SystemClock.elapsedRealtime()));
+            }
+            notification("已连接 / Connected");
+            session.failure = Reason.INTERRUPTED;
+            int retry = getSharedPreferences("preferences", MODE_PRIVATE).getInt("reconnect_timeout", 120);
+            client.mainloop(Math.max(30, Math.min(120, retry)), 10);
         } catch (Exception ignored) {
             // Never log credentials, server forms or gateway responses.
         } finally {
@@ -175,10 +299,12 @@ public final class Tunnel extends VpnService {
                 current = null;
                 session.password = null;
                 if (client != null) client.destroy();
+                running = null;
                 stopForeground(STOP_FOREGROUND_REMOVE);
                 stopSelf(id);
-                message = stopping ? "已断开" : "连接失败或已中断，请检查服务器、证书和账号。";
-                active = false;
+                record(stopping ? ConnectionState.idle() :
+                    new ConnectionState(Phase.ERROR, session.failure, session.server, session.user, "", 0));
+                Tunnel.class.notifyAll();
             }
         }
     }

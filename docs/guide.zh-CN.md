@@ -14,7 +14,7 @@ Kuon Connect 是一款基于 [OpenConnect](https://gitlab.com/openconnect/openco
 | Ubuntu 24.04 amd64 | `*-ubuntu-amd64.deb` | GTK 3 与随包提供的同源限制版 OpenConnect 9.21。需要图形桌面、系统授权代理和 TUN 设备。 |
 | Android 8.0 及以上 ARM64 | `*-android-arm64.apk` | Android VpnService 与 OpenConnect 9.21 JNI。支持 IPv4 隧道和 IPv4 包含路由。遇到排除路由或 IPv6 包含路由时结束连接。 |
 
-Ubuntu 和 Android 为实验版，密码仅用于本次连接。自动构建检查不包含真实网关登录、DNS、路由和断线恢复验证。请先在获准使用的测试环境验证。
+Ubuntu 和 Android 仍需继续设备回归。Ubuntu 密码仅用于本次连接，已经通过隔离 ocserv 隧道和流量测试。Android 0.2.1 已在华为平板建立 VPN 隧道；0.3.0 开发版提供 Android Keystore 可选密码保存、分步骤连接和连接状态页，待真机回归。请先在获准使用的测试环境验证。
 
 ### Ubuntu
 
@@ -22,7 +22,7 @@ Ubuntu 和 Android 为实验版，密码仅用于本次连接。自动构建检�
 
 ### Android
 
-安装 Releases 中的 APK，首次连接时允许系统建立 VPN。打开客户端可以断开连接。开发分支使用临时测试签名，测试版和正式版之间切换须先卸载，卸载会清除应用设置。正式版本使用固定签名，可覆盖升级。
+安装 Releases 中的 APK，首次连接时允许系统建立 VPN。打开客户端可以断开连接。开发分支生成独立包名的 Preview 测试 APK，可与正式版共存。Preview 使用临时测试签名，预览包重新安装可能需要先卸载，卸载会清除该预览包设置。正式版本使用固定签名，可覆盖升级。
 
 ### Windows
 
@@ -66,19 +66,19 @@ Ubuntu 和 Android 为实验版，密码仅用于本次连接。自动构建检�
 
 ### 在 Linux 上构建 Ubuntu 和 Android 版本
 
-安装 libgnutls28-dev、libxml2-dev、zlib1g-dev、liblz4-dev、pkg-config 和 GNU 构建工具。在项目根目录依次运行 `bash ubuntu/native.sh` 和 `bash ubuntu/package.sh 0.2.1` 可生成 DEB。安装后可用 `xvfb-run -a /usr/bin/python3 ubuntu/smoke.py` 验证桌面窗口。
+安装 libgnutls28-dev、libxml2-dev、zlib1g-dev、liblz4-dev、pkg-config 和 GNU 构建工具。在项目根目录依次运行 `bash ubuntu/native.sh` 和 `bash ubuntu/package.sh 0.3.0` 可生成 DEB。安装后可用 `xvfb-run -a /usr/bin/python3 ubuntu/smoke.py` 验证桌面窗口。
 
-Android 构建使用 JDK 17、Android SDK 35、Build Tools 35.0.0、Android NDK 及常用 GNU 构建工具。设置 `ANDROID_HOME`、`ANDROID_NDK_HOME` 后依次运行 `bash android/native.sh` 和 `bash android/package.sh 0.2.1`。本地测试签名可运行 `GITHUB_REF_TYPE=branch GITHUB_REF=refs/heads/develop bash android/sign.sh 0.2.1`。依赖来源、版本和摘要见 [native.sh](../android/native.sh)。
+Android 构建使用 JDK 17、Android SDK 35、Build Tools 35.0.0、Android NDK 及常用 GNU 构建工具。设置 `ANDROID_HOME`、`ANDROID_NDK_HOME` 后依次运行 `bash android/native.sh` 和 `bash android/package.sh 0.3.0`。本地测试签名可运行 `GITHUB_REF_TYPE=branch GITHUB_REF=refs/heads/develop bash android/sign.sh 0.3.0`。依赖来源、版本和摘要见 [native.sh](../android/native.sh)。
 
 ### 在 Windows 上构建和验证
 
 使用 Flutter 3.50.4、Dart 3.14.4、Zig 0.14.1，以及通过 MSYS2 MINGW64 构建的 OpenConnect 9.21 x64。同源限制补丁在三个平台统一应用。构建脚本使用 Flutter assemble 生成 Windows AOT 和资源，通过 Zig 的 C 工具链链接自定义 Win32 窗口，使用 Flutter 官方 Windows 引擎。无需安装 Visual Studio。原生接口声明见 [native/openconnect.h](../native/openconnect.h)，上游为 https://gitlab.com/openconnect/openconnect/-/tree/v9.21 。
 
-先按 [构建工作流](../.github/workflows/build.yml) 安装 MSYS2 依赖，在 MINGW64 shell 运行 `bash tool/windows-native.sh`，再使用 `tool/windows-ci.ps1 -Version 0.2.1` 下载并校验路由脚本和 Wintun、构建及测试完整 Windows 包。在项目根目录使用 PowerShell 7。默认查找 .tools/flutter 和 .tools/zig/ziglang/zig.exe，也可设置 FLUTTER_ROOT 并把 zig.exe 加入 PATH。构建前退出旧版应用。可用 -OpenConnect 指定包含 DLL 与 vpnc-script-win.js 的目录。已缓存依赖时支持 -Offline。
+先按 [构建工作流](../.github/workflows/build.yml) 安装 MSYS2 依赖，在 MINGW64 shell 运行 `bash tool/windows-native.sh`，再使用 `tool/windows-ci.ps1 -Version 0.3.0` 下载并校验路由脚本和 Wintun、构建及测试完整 Windows 包。在项目根目录使用 PowerShell 7。默认查找 .tools/flutter 和 .tools/zig/ziglang/zig.exe，也可设置 FLUTTER_ROOT 并把 zig.exe 加入 PATH。构建前退出旧版应用。可用 -OpenConnect 指定包含 DLL 与 vpnc-script-win.js 的目录。已缓存依赖时支持 -Offline。
 
     ./tool/build.ps1
     ./.tools/flutter/bin/dart.bat analyze lib test
-    ./.tools/flutter/bin/flutter.bat test --no-pub --dart-define=APP_VERSION=0.2.1
+    ./.tools/flutter/bin/flutter.bat test --no-pub --dart-define=APP_VERSION=0.3.0
     ./.tools/zig/ziglang/zig.exe cc -target x86_64-windows-gnu -O2 test/preferences_win.c -ladvapi32 -o build/prefs-test.exe
     ./build/prefs-test.exe
     ./.tools/zig/ziglang/zig.exe cc -target x86_64-windows-gnu -O2 test/network_win.c -liphlpapi -lws2_32 -o build/network-test.exe

@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/Windows%20%7C%20Ubuntu%20%7C%20Android-blue" alt="Supported platforms">
 </div>
 
-Kuon Connect 基于 [OpenConnect](https://www.infradead.org/openconnect/) VPN 核心，为兼容 AnyConnect 协议的网关提供图形界面。可搭配 [ocserv](https://ocserv.openconnect-vpn.net/) 等服务端使用，适合个人及企业远程访问内网的场景。当前支持用户名与密码认证，界面语言为简体中文。
+Kuon Connect 基于 [OpenConnect](https://www.infradead.org/openconnect/) VPN 核心，为兼容 AnyConnect 协议的网关提供图形界面。可搭配 [ocserv](https://ocserv.openconnect-vpn.net/) 等服务端使用，适合个人及企业远程访问内网的场景。当前支持用户名与密码认证，Windows 和 Ubuntu 当前使用简体中文，Android 提供中英文界面。
 
 ## 界面预览
 
@@ -23,7 +23,7 @@ Kuon Connect 基于 [OpenConnect](https://www.infradead.org/openconnect/) VPN �
 ## 功能
 
 - 保存常用服务器地址和用户名，支持自定义 HTTPS 端口。
-- Windows 支持按需记住密码，密码通过系统凭据管理器保存。
+- Windows 和 Android 支持按需记住密码，分别通过 Windows 凭据管理器和 Android Keystore 保护。
 - Windows 支持托盘驻留、登录系统后启动、自动连接、异常断线恢复和网络唤醒恢复。
 - 默认拒绝无法通过证书验证的网关。
 - Windows 事件日志仅记录固定事件类型和时间。
@@ -40,7 +40,7 @@ Kuon Connect 基于 [OpenConnect](https://www.infradead.org/openconnect/) VPN �
 
 打开客户端，输入 VPN 服务端 HTTPS 地址、用户名及密码，按系统提示授权即可连接。Windows 构建未进行代码签名，请从可信来源获取并将完整程序目录保存在受信任的位置。
 
-Ubuntu 和 Android 尚未完成真实设备 VPN 连通性、DNS 和路由验证，仅保存地址和用户名，密码用于本次连接。Android 当前仅支持 IPv4 隧道。当前版本暂不支持 SSO、MFA、认证分组选择及设备合规检查。请在获准使用的测试网络中使用。
+Ubuntu 已通过隔离网络的 ocserv 隧道与分流流量测试。Android 的 v0.2.1 已在华为平板建立真实 VPN 隧道，v0.3.0 开发版采用与 Windows 一致的分步骤交互，需继续真机回归。Ubuntu 仅保存地址和用户名，Android 当前仅支持 IPv4 隧道。当前版本暂不支持 SSO、MFA、认证分组选择及设备合规检查。请在获准使用的测试网络中使用。
 
 ## 技术架构
 

@@ -87,7 +87,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: bash android/package.sh '${{ needs.version.outputs.version }}'
+      - name: Build Android package
+        env:
+          KUON_ANDROID_PREVIEW: ${{ github.ref_type != 'tag' && github.ref != 'refs/heads/main' }}
+        run: bash android/package.sh '${{ needs.version.outputs.version }}'
       - run: tar -czf "dist/KuonConnect-${{ needs.version.outputs.version }}-android-sources.tar.gz" -C build/android-native/sources .
       - name: Sign and verify APK
         env:
