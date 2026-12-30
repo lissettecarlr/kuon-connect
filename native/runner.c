@@ -98,6 +98,13 @@ static LRESULT CALLBACK handler(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
     return DefWindowProcW(hwnd,msg,wp,lp);
 }
 int WINAPI WinMain(HINSTANCE inst,HINSTANCE prev,LPSTR args,int cmd) {
+    // Resolve packaged assets from the EXE directory regardless of launch context.
+    WCHAR ownPath[MAX_PATH];
+    DWORD pathLength=GetModuleFileNameW(NULL,ownPath,ARRAYSIZE(ownPath));
+    if(!pathLength || pathLength>=ARRAYSIZE(ownPath) || !wcsrchr(ownPath,L'\\')) return 5;
+    *wcsrchr(ownPath,L'\\')=0;
+    if(!SetCurrentDirectoryW(ownPath)) return 5;
+    if(!SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32)) return 5;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(NULL,COINIT_APARTMENTTHREADED);
     WNDCLASSW wc={0};

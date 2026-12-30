@@ -1,0 +1,102 @@
+--- a/http.c
++++ b/http.c
+@@ -646,35 +646,35 @@
+ int handle_redirect(struct openconnect_info *vpninfo)
+ {
+ 	vpninfo->redirect_type = REDIR_TYPE_LOCAL;
++	if (!vpninfo->redirect_url)
++		return -ENOMEM;
+ 
+ 	if (!strncmp(vpninfo->redirect_url, "https://", 8)) {
+-		/* New host. Tear down the existing connection and make a new one */
+-		char *host;
++		/* Kuon Connect permits authentication redirects only within the
++		 * original HTTPS origin. Parse into temporary storage so rejection
++		 * leaves the existing connection and URL unchanged. */
++		char *host, *path = NULL;
+ 		int port;
+ 		int ret;
+ 
+-		free(vpninfo->urlpath);
+-		vpninfo->urlpath = NULL;
+-
+-		ret = internal_parse_url(vpninfo->redirect_url, NULL, &host, &port, &vpninfo->urlpath, 0);
++		ret = internal_parse_url(vpninfo->redirect_url, NULL, &host, &port, &path, 0);
+ 		if (ret) {
+-			vpn_progress(vpninfo, PRG_ERR,
+-				     _("Failed to parse redirected URL '%s': %s\n"),
+-				     vpninfo->redirect_url, strerror(-ret));
+ 			free(vpninfo->redirect_url);
+ 			vpninfo->redirect_url = NULL;
++			free(path);
+ 			return ret;
+ 		}
+ 
+ 		if (strcasecmp(vpninfo->hostname, host) || port != vpninfo->port) {
+-			openconnect_set_hostname(vpninfo, host);
+-			vpninfo->port = port;
+-
+-			/* Kill the existing connection, and a new one will happen */
+-			openconnect_close_https(vpninfo, 0);
+-			openconnect_clear_cookies(vpninfo);
+-			vpninfo->redirect_type = REDIR_TYPE_NEWHOST;
+-		}
++			vpn_progress(vpninfo, PRG_ERR, "Kuon Connect blocked cross-origin redirect\n");
++			free(host);
++			free(path);
++			free(vpninfo->redirect_url);
++			vpninfo->redirect_url = NULL;
++			return -EPERM;
++		}
++		free(vpninfo->urlpath);
++		vpninfo->urlpath = path;
+ 		free(host);
+ 
+ 		free(vpninfo->redirect_url);
+@@ -686,6 +686,11 @@
+ 		free(vpninfo->redirect_url);
+ 		vpninfo->redirect_url = NULL;
+ 		return 0;
++	} else if (!strncmp(vpninfo->redirect_url, "//", 2)) {
++		vpn_progress(vpninfo, PRG_ERR, "Kuon Connect blocked ambiguous redirect\n");
++		free(vpninfo->redirect_url);
++		vpninfo->redirect_url = NULL;
++		return -EPERM;
+ 	} else if (vpninfo->redirect_url[0] == '/') {
+ 		/* Absolute redirect within same host */
+ 		free(vpninfo->urlpath);
+--- a/auth.c
++++ b/auth.c
+@@ -1550,7 +1550,9 @@
+ 		}
+ 		if (form && form->action) {
+ 			vpninfo->redirect_url = strdup(form->action);
+-			handle_redirect(vpninfo);
++			result = handle_redirect(vpninfo);
++			if (result < 0)
++				goto out;
+ 		}
+ 		break;
+ 	}
+@@ -1573,7 +1575,9 @@
+ 		if (vpninfo->csd_stuburl) {
+ 			vpninfo->redirect_url = vpninfo->csd_stuburl;
+ 			vpninfo->csd_stuburl = NULL;
+-			handle_redirect(vpninfo);
++			result = handle_redirect(vpninfo);
++			if (result < 0)
++				goto out;
+ 
+ 			buflen = do_https_request(vpninfo, "GET", NULL, NULL, &form_buf, NULL, HTTP_NO_FLAGS);
+ 			if (buflen <= 0) {
+@@ -1656,7 +1660,9 @@
+ 			goto out;
+ 		if (form->action) {
+ 			vpninfo->redirect_url = strdup(form->action);
+-			handle_redirect(vpninfo);
++			result = handle_redirect(vpninfo);
++			if (result < 0)
++				goto out;
+ 		}
+ 	}
+ 

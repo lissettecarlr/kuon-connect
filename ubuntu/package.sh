@@ -13,6 +13,8 @@ Description: Kuon Connect desktop VPN client for AnyConnect gateways
 EOF
 install -Dm755 ubuntu/kuon-connect "$pkg/usr/bin/kuon-connect"
 install -Dm755 ubuntu/tunnel "$pkg/usr/lib/kuon-connect/tunnel"
+install -Dm755 build/ubuntu-native/openconnect "$pkg/usr/lib/kuon-connect/openconnect"
+install -Dm644 build/ubuntu-native/COPYING.LGPL "$pkg/usr/share/doc/kuon-connect/OpenConnect-LGPL.txt"
 install -Dm644 LICENSE "$pkg/usr/share/doc/kuon-connect/copyright"
 install -Dm644 native/kuon.png "$pkg/usr/share/icons/hicolor/256x256/apps/kuon-connect.png"
 cat > "$pkg/usr/share/applications/kuon-connect.desktop" <<EOF

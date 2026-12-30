@@ -9,13 +9,16 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdarg.h>
 #include "openconnect.h"
+#include "credential_target.h"
 
 #define API __declspec(dllexport)
 enum Phase { IDLE, CONTACT, PASSWORD, AUTH, TUNNEL, ONLINE, STOPPING,
              NETWORK, CERTIFICATE, UNSUPPORTED, REJECTED, DRIVER, INTERRUPTED,
              TIMEOUT, CONFLICT, STORAGE, PERMISSION, REMOTE_END, EXPIRED };
 static volatile LONG phase, stopping, reconnecting;
+static int invalidRouteConfig;
 static SRWLOCK gate = SRWLOCK_INIT;
 static HANDLE answer;
 static SOCKET command = INVALID_SOCKET;
@@ -31,28 +34,47 @@ API int vpn_admin(void) { return IsUserAnAdmin() != FALSE; }
 API const char *vpn_address(void) { return address; }
 API int vpn_save_failed(void) { return saveFailed; }
 
-// Bind credentials to the entire HTTPS endpoint and account, including case.
-static int make_target(const char *url,const char *user,WCHAR *out) {
+// The old credential target encodes the endpoint and username directly.
+static int legacy_target(const char *url,const char *user,WCHAR *out) {
     char key[3100];
-    snprintf(key,sizeof key,"Kuon.Connect/%zu/%s/%s",strlen(url),url,user);
+    int n=snprintf(key,sizeof key,"Kuon.Connect/%zu/%s/%s",strlen(url),url,user);
+    if(n<0 || n>=sizeof key) return 0;
     return MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,key,-1,out,1024);
+}
+
+static int delete_legacy(const char *url,const char *user) {
+    WCHAR key[1024];
+    PCREDENTIALW c=NULL;
+    if(!legacy_target(url,user,key)) return 1;
+    if(!CredReadW(key,CRED_TYPE_GENERIC,0,&c)) return GetLastError()==ERROR_NOT_FOUND;
+    int exact=c->TargetName && !wcscmp(c->TargetName,key);
+    SecureZeroMemory(c->CredentialBlob,c->CredentialBlobSize);
+    CredFree(c);
+    return !exact || CredDeleteW(key,CRED_TYPE_GENERIC,0) || GetLastError()==ERROR_NOT_FOUND;
 }
 API int vpn_forget(const char *url,const char *user) {
     WCHAR key[1024];
     if (!make_target(url,user,key)) return 0;
-    return CredDeleteW(key,CRED_TYPE_GENERIC,0) || GetLastError()==ERROR_NOT_FOUND;
+    if(!CredDeleteW(key,CRED_TYPE_GENERIC,0) && GetLastError()!=ERROR_NOT_FOUND) return 0;
+    return delete_legacy(url,user);
 }
 static int read_password(WCHAR *key, char *dest) {
     PCREDENTIALW c=NULL;
     if (!CredReadW(key,CRED_TYPE_GENERIC,0,&c)) return 0;
     DWORD n=c->CredentialBlobSize;
-    int ok=n>0 && n<sizeof secret && !memchr(c->CredentialBlob,0,n);
+    int ok=c->TargetName && !wcscmp(c->TargetName,key) &&
+        n>0 && n<sizeof secret && !memchr(c->CredentialBlob,0,n);
     if (ok && dest) { memcpy(dest,c->CredentialBlob,n); dest[n]=0; }
     SecureZeroMemory(c->CredentialBlob,n);
     CredFree(c);
     return ok;
 }
-API int vpn_saved(void) { return vpn_phase()==PASSWORD && read_password(target,NULL); }
+static int read_saved_password(char *dest) {
+    if(read_password(target,dest)) return 1;
+    WCHAR old[1024];
+    return legacy_target(endpoint,username,old) && read_password(old,dest);
+}
+API int vpn_saved(void) { return vpn_phase()==PASSWORD && read_saved_password(NULL); }
 static int save_password(void) {
     WCHAR user[512];
     if (!MultiByteToWideChar(CP_UTF8,0,username,-1,user,512)) return 0;
@@ -60,7 +82,8 @@ static int save_password(void) {
     c.Type=CRED_TYPE_GENERIC; c.TargetName=target; c.UserName=user;
     c.Persist=CRED_PERSIST_LOCAL_MACHINE;
     c.CredentialBlob=(BYTE *)secret; c.CredentialBlobSize=(DWORD)strlen(secret);
-    return CredWriteW(&c,0);
+    if(!CredWriteW(&c,0)) return 0;
+    return delete_legacy(endpoint,username);
 }
 
 static int adapter_active(void) {
@@ -84,6 +107,13 @@ API int vpn_conflict(void) { return vpn_phase()==PASSWORD && adapter_active(); }
 static int certificate(void *data,const char *reason) { failure=CERTIFICATE; return -1; }
 static void progress(void *data,int level,const char *format,...) {
     // Only inspect the fixed library format. Never format or retain its arguments.
+    if (format && !strcmp(format,"Script '%s' returned error %ld\n")) {
+        va_list args;
+        va_start(args,format);
+        (void)va_arg(args,const char *);
+        if (va_arg(args,long)==87) invalidRouteConfig=1;
+        va_end(args);
+    }
     if (vpn_phase()==ONLINE && format &&
         (strstr(format,"Attempting to connect to server") ||
          strstr(format,"CSTP Dead Peer Detection detected dead peer") ||
@@ -137,7 +167,7 @@ static int form(void *data, struct oc_auth_form *f) {
 static int submit_locked(const char *input,int save,int use_saved) {
     if (vpn_phase()!=PASSWORD || stopping || !vpn_admin() || adapter_active()) return 0;
     if (use_saved) {
-        if (!read_password(target,secret)) return 0;
+        if (!read_saved_password(secret)) return 0;
     } else {
         if (!*input || strlen(input)>=sizeof secret) return 0;
         strcpy(secret,input);
@@ -182,6 +212,8 @@ static DWORD WINAPI worker(void *unused) {
         goto done;
     }
     if(!attempted || !vpn_admin()) { failure=PERMISSION; goto done; }
+    if(!openconnect_get_dnsname(vpn) || _stricmp(host,openconnect_get_dnsname(vpn)) ||
+       port!=openconnect_get_port(vpn)) { failure=CERTIFICATE; goto done; }
     if(remember) saveFailed=!save_password();
     SecureZeroMemory(secret,sizeof secret);
     publish(TUNNEL);
@@ -201,7 +233,8 @@ static DWORD WINAPI worker(void *unused) {
     wcscat(path,L"\\vpnc-script-win.js");
     if(GetFileAttributesW(path)==INVALID_FILE_ATTRIBUTES ||
         !WideCharToMultiByte(CP_UTF8,0,path,-1,script,sizeof script,NULL,NULL)) goto done;
-    if(openconnect_setup_tun_device(vpn,script,NULL)) goto done;
+    invalidRouteConfig=0;
+    if(openconnect_setup_tun_device(vpn,script,NULL) || invalidRouteConfig) goto done;
     const struct oc_ip_info *ip=NULL;
     if(!openconnect_get_ip_info(vpn,&ip,NULL,NULL) && ip)
         snprintf(address,sizeof address,"%s",ip->addr?ip->addr:(ip->addr6?ip->addr6:""));

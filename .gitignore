@@ -29,3 +29,5 @@ local.properties
 *.apk
 *.aab
 .gradle/
+
+android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java

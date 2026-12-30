@@ -140,14 +140,17 @@ public final class Tunnel extends VpnService {
             client.disableIPv6();
             client.setDPD(30);
             if (client.setProtocol("anyconnect") != 0 || client.parseURL(session.url.toASCIIString()) != 0
-                || client.obtainCookie() != 0 || client.makeCSTPConnection() != 0 || stopping) return;
+                || client.obtainCookie() != 0 || stopping) return;
+            int port = session.url.getPort() < 0 ? 443 : session.url.getPort();
+            if (!session.url.getHost().equalsIgnoreCase(client.getDNSName()) ||
+                port != client.getPort() || client.makeCSTPConnection() != 0 || stopping) return;
             LibOpenConnect.IPInfo info = client.getIPInfo();
-            if (info == null || info.addr == null) return;
+            if (info == null || info.addr == null || !info.splitExcludes.isEmpty()) return;
             Builder b = new Builder().setSession("Kuon Connect").addAddress(info.addr, 32)
                 .setMtu(info.MTU > 0 ? info.MTU : 1400);
             boolean routed = false;
             for (String route : info.splitIncludes) {
-                if (route.contains(":")) continue;
+                if (route.contains(":")) return;
                 Route cidr = new Route(route);
                 b.addRoute(cidr.address, cidr.prefix);
                 routed = true;

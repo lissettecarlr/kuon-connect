@@ -18,7 +18,7 @@ def run():
     if not password.endswith(b'\n') or len(password) < 2:
         return 1
     interface = 'kuon' + str(os.getpid())
-    with subprocess.Popen(['/usr/sbin/openconnect', '--non-inter', '--protocol=anyconnect',
+    with subprocess.Popen(['/usr/lib/kuon-connect/openconnect', '--non-inter', '--protocol=anyconnect',
                            '--interface=' + interface, '--user=' + user, '--passwd-on-stdin',
                            '--script=/usr/share/vpnc-scripts/vpnc-script', '--', server],
                           stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
