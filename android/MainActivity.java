@@ -339,6 +339,31 @@ public final class MainActivity extends Activity {
             content.setPadding(dp(32),dp(26),dp(32),dp(26));
             right.addView(content,new ScrollView.LayoutParams(-1,-2));
             renderContent(current);
+        } else if(!tablet && !settings) {
+            // Portrait phones use the full screen with a responsive status
+            // header and a separate, scrollable form. The header shrinks when
+            // the IME reduces available height instead of hiding form controls.
+            LinearLayout phone=column();
+            phone.setBackgroundColor(Color.WHITE);
+            root.addView(phone,new FrameLayout.LayoutParams(-1,-1));
+            View hero=header(current,true);
+            phone.addView(hero,new LinearLayout.LayoutParams(-1,dp(245)));
+            ScrollView body=new ScrollView(this);
+            body.setFillViewport(true);
+            phone.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+            content=column();
+            content.setGravity(Gravity.CENTER_VERTICAL);
+            content.setPadding(dp(24),dp(22),dp(24),dp(30));
+            body.addView(content,new ScrollView.LayoutParams(-1,-2));
+            phone.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+                int available=b-t;
+                int desired=Math.max(dp(128),Math.min(dp(250),Math.round(available*.31f)));
+                if(hero.getLayoutParams().height!=desired) {
+                    hero.getLayoutParams().height=desired;
+                    hero.requestLayout();
+                }
+            });
+            renderContent(current);
         } else {
             ScrollView scroll=new ScrollView(this);
             scroll.setFillViewport(true);
