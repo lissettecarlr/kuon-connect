@@ -22,6 +22,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
@@ -99,6 +100,8 @@ public final class MainActivity extends Activity {
         getWindow().setStatusBarColor(SURFACE);
         getWindow().setNavigationBarColor(SURFACE);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE |
+                                     WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         ConnectionState state=Tunnel.snapshot();
         if(state.active() || state.phase==Phase.ERROR) {
             step=Step.VPN;
@@ -316,7 +319,9 @@ public final class MainActivity extends Activity {
         });
         int width=getResources().getConfiguration().screenWidthDp;
         int height=getResources().getConfiguration().screenHeightDp;
-        boolean tablet=getResources().getConfiguration().smallestScreenWidthDp>=600;
+        // A few large tablets expose a medium-width logical viewport due to
+        // manufacturer density settings, even though the physical panel is large.
+        boolean tablet=getResources().getConfiguration().smallestScreenWidthDp>=520;
         boolean wide=width>=640 && width>height;
         if(wide && !settings) {
             // Landscape tablets get a fixed status panel and an independently
@@ -390,9 +395,10 @@ public final class MainActivity extends Activity {
                 renderContent(current);
             }
         }
+        root.setFocusableInTouchMode(true);
         setContentView(root);
         root.requestApplyInsets();
-        if(input!=null) input.requestFocus();
+        root.requestFocus();
     }
 
     private void renderContent(ConnectionState current) {
