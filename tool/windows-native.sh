@@ -34,10 +34,18 @@ for ((i=0; i<${#queue[@]}; i++)); do
     done < <(objdump -p "${queue[i]}" | awk '/DLL Name:/ {print $NF}' | tr -d '\r')
 done
 mkdir -p "$dest/licenses" "$sources/msys2"
+# The distributed MSYS2 keyring is ASCII-armored. Convert to the binary keyring
+# format expected by gpgv, keeping the conversion in temporary build storage.
+gpg --batch --yes --dearmor -o "$work/msys2-signers.gpg" /usr/share/pacman/keyrings/msys2.gpg
 for pkg in "${!owners[@]}"; do
     read -r name version < <(pacman -Q "$pkg")
     pacman -Qi "$pkg" >> "$dest/licenses/msys2-packages.txt"
-    [[ ! -d "/mingw64/share/licenses/$pkg" ]] || cp -r "/mingw64/share/licenses/$pkg" "$dest/licenses/"
+    while IFS= read -r notice; do
+        if [[ -f "$notice" ]]; then
+            mkdir -p "$dest/licenses/$pkg"
+            cp "$notice" "$dest/licenses/$pkg/${notice##*/}"
+        fi
+    done < <(pacman -Qlq "$pkg" | grep '^/mingw64/share/licenses/' || true)
     cache=$work/pkg-cache
     mkdir -p "$cache"
     pacman -Sw --noconfirm --cachedir "$cache" "$pkg"
@@ -51,7 +59,7 @@ for pkg in "${!owners[@]}"; do
         curl --retry 3 -fsSL "https://repo.msys2.org/mingw/sources/$archive.sig" -o "$sources/msys2/$archive.sig"
         # gpgv reads the official MSYS2 distribution keyring without modifying
         # pacman's trust database or requiring an elevated MSYS2 shell.
-        gpgv --keyring /usr/share/pacman/keyrings/msys2.gpg "$sources/msys2/$archive.sig" "$sources/msys2/$archive"
+        gpgv --keyring "$work/msys2-signers.gpg" "$sources/msys2/$archive.sig" "$sources/msys2/$archive"
     fi
     printf '%s %s %s\n' "$pkg" "$version" "$archive" >> "$sources/msys2/source-map.txt"
 done
