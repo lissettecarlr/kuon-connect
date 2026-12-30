@@ -49,7 +49,9 @@ for pkg in "${!owners[@]}"; do
     if [[ ! -f "$sources/msys2/$archive" ]]; then
         curl --retry 3 -fsSL "https://repo.msys2.org/mingw/sources/$archive" -o "$sources/msys2/$archive"
         curl --retry 3 -fsSL "https://repo.msys2.org/mingw/sources/$archive.sig" -o "$sources/msys2/$archive.sig"
-        pacman-key --verify "$sources/msys2/$archive.sig" "$sources/msys2/$archive"
+        # gpgv reads the official MSYS2 distribution keyring without modifying
+        # pacman's trust database or requiring an elevated MSYS2 shell.
+        gpgv --keyring /usr/share/pacman/keyrings/msys2.gpg "$sources/msys2/$archive.sig" "$sources/msys2/$archive"
     fi
     printf '%s %s %s\n' "$pkg" "$version" "$archive" >> "$sources/msys2/source-map.txt"
 done
