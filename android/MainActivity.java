@@ -243,26 +243,26 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private LinearLayout header(ConnectionState state) {
+    private View header(ConnectionState state,boolean expanded) {
         FrameLayout frame=new FrameLayout(this);
         boolean online=state.phase==Phase.ONLINE;
         GradientDrawable gradient=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
             online?new int[]{0xff095562,0xff008b78}:new int[]{0xff122f70,0xff1765df});
-        gradient.setCornerRadius(dp(16));
+        gradient.setCornerRadius(dp(expanded?0:18));
         frame.setBackground(gradient);
         frame.setClipToOutline(true);
-        HeaderArt art=new HeaderArt(online);
+        HeaderArt art=new HeaderArt(online,expanded);
         frame.addView(art,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout titles=column();
-        titles.setPadding(dp(23),dp(20),dp(98),dp(17));
-        titles.addView(text("Kuon Connect",17,Color.WHITE,true));
-        TextView status=text("●  "+statusTitle(state),26,Color.WHITE,true);
+        TextView brand=text("Kuon Connect",expanded?23:17,Color.WHITE,true);
+        FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT);
+        bp.setMargins(dp(expanded?26:22),dp(expanded?26:20),dp(58),0);
+        frame.addView(brand,bp);
+        TextView status=text("●  "+statusTitle(state),expanded?29:26,Color.WHITE,true);
         status.setSingleLine(true);
         status.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);
-        sp.topMargin=dp(16);
-        titles.addView(status,sp);
-        frame.addView(titles,new FrameLayout.LayoutParams(-1,-1));
+        FrameLayout.LayoutParams sp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM|Gravity.LEFT);
+        sp.setMargins(dp(expanded?26:22),0,dp(expanded?16:94),dp(expanded?28:20));
+        frame.addView(status,sp);
         TextView gear=text("⚙",27,Color.WHITE,true);
         gear.setGravity(Gravity.CENTER);
         gear.setContentDescription(t("设置","Settings"));
@@ -271,17 +271,18 @@ public final class MainActivity extends Activity {
         gp.setMargins(0,dp(12),dp(12),0);
         frame.addView(gear,gp);
         gear.setOnClickListener(v->{stashInput();hideKeyboard();settings=true;section=0;render();});
-        LinearLayout outer=column();
-        outer.addView(frame,new LinearLayout.LayoutParams(-1,dp(121)));
-        return outer;
+        return frame;
     }
 
     private final class HeaderArt extends View {
-        private final boolean online;
+        private final boolean online, expanded;
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-        HeaderArt(boolean online){super(MainActivity.this);this.online=online;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        HeaderArt(boolean online,boolean expanded){super(MainActivity.this);this.online=online;this.expanded=expanded;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
         @Override protected void onDraw(Canvas c) {
-            float cx=getWidth()-dp(89), cy=getHeight()/2f;
+            float cx=expanded?getWidth()/2f:getWidth()-dp(89), cy=getHeight()/2f;
+            float scale=expanded?Math.max(.8f,Math.min(1.8f,getHeight()/(float)dp(235))):1f;
+            c.save();
+            c.translate(cx,cy);c.scale(scale,scale);c.translate(-cx,-cy);
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(1)); paint.setColor(0x33ffffff);
             for(int r:new int[]{36,61,86,111}) c.drawCircle(cx,cy,dp(r),paint);
             paint.setStyle(Paint.Style.FILL); paint.setColor(0xff82d9df);
@@ -298,6 +299,7 @@ public final class MainActivity extends Activity {
                 Path check=new Path();check.moveTo(cx-dp(8),cy);check.lineTo(cx-dp(2),cy+dp(6));
                 check.lineTo(cx+dp(9),cy-dp(7));c.drawPath(check,paint);
             }
+            c.restore();
         }
     }
 
@@ -312,41 +314,73 @@ public final class MainActivity extends Activity {
                          insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
             return insets.consumeSystemWindowInsets();
         });
-        ScrollView scroll=new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setClipToPadding(false);
-        root.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout canvas=column();
-        canvas.setGravity(Gravity.CENTER_HORIZONTAL);
         int width=getResources().getConfiguration().screenWidthDp;
-        int pad=width>=600?32:16;
-        canvas.setPadding(dp(pad),dp(width>=600?32:14),dp(pad),dp(24));
-        scroll.addView(canvas,new ScrollView.LayoutParams(-1,-2));
-        LinearLayout card=column();
-        card.setBackground(rounded(Color.WHITE,BORDER,17));
-        card.setElevation(dp(3));
-        int cardWidth=Math.min(width-pad*2,480);
-        canvas.addView(card,new LinearLayout.LayoutParams(dp(Math.max(200,cardWidth)),-2));
-        if(settings) renderSettings(card,current);
-        else {
-            card.addView(header(current));
+        int height=getResources().getConfiguration().screenHeightDp;
+        boolean tablet=getResources().getConfiguration().smallestScreenWidthDp>=600;
+        boolean wide=width>=640 && width>height;
+        if(wide && !settings) {
+            // Landscape tablets get a fixed status panel and an independently
+            // scrolling form. The soft keyboard cannot push the entire hero away.
+            LinearLayout shell=new LinearLayout(this);
+            shell.setOrientation(LinearLayout.HORIZONTAL);
+            shell.setBackground(rounded(Color.WHITE,BORDER,22));
+            shell.setClipToOutline(true);
+            shell.setElevation(dp(3));
+            FrameLayout.LayoutParams shellParams=new FrameLayout.LayoutParams(
+                dp(Math.min(980,width-32)),-1,Gravity.CENTER);
+            shellParams.setMargins(0,dp(18),0,dp(18));
+            root.addView(shell,shellParams);
+            shell.addView(header(current,true),new LinearLayout.LayoutParams(0,-1,42));
+            ScrollView right=new ScrollView(this);
+            right.setFillViewport(true);
+            shell.addView(right,new LinearLayout.LayoutParams(0,-1,58));
             content=column();
-            content.setPadding(dp(24),dp(20),dp(24),dp(25));
-            card.addView(content);
-            if(current.phase==Phase.ONLINE) renderOnline(current);
-            else if(current.phase==Phase.PASSWORD) renderPassword(current);
-            else if(current.phase==Phase.ERROR) renderFailure(current);
-            else if(current.active()) renderWaiting(current);
-            else if(step==Step.USER) renderUser();
-            else renderServer();
-            error=text("",13,0xffbd3636,false);
-            error.setPadding(0,dp(8),0,0);
-            error.setVisibility(View.GONE);
-            content.addView(error);
+            content.setGravity(Gravity.CENTER_VERTICAL);
+            content.setPadding(dp(32),dp(26),dp(32),dp(26));
+            right.addView(content,new ScrollView.LayoutParams(-1,-2));
+            renderContent(current);
+        } else {
+            ScrollView scroll=new ScrollView(this);
+            scroll.setFillViewport(true);
+            scroll.setClipToPadding(false);
+            root.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
+            LinearLayout canvas=column();
+            canvas.setGravity(Gravity.CENTER_HORIZONTAL|(tablet?Gravity.CENTER_VERTICAL:Gravity.TOP));
+            if(!tablet) canvas.setBackgroundColor(Color.WHITE);
+            int pad=tablet?24:0;
+            canvas.setPadding(dp(pad),dp(tablet?18:0),dp(pad),dp(tablet?18:8));
+            scroll.addView(canvas,new ScrollView.LayoutParams(-1,-2));
+            LinearLayout card=column();
+            card.setBackground(rounded(Color.WHITE,tablet?BORDER:0,tablet?22:0));
+            if(tablet)card.setElevation(dp(2));
+            int maxWidth=settings&&wide?920:640;
+            int cardWidth=tablet?dp(Math.min(width-pad*2,maxWidth)):-1;
+            canvas.addView(card,new LinearLayout.LayoutParams(cardWidth,-2));
+            if(settings) renderSettings(card,current);
+            else {
+                card.addView(header(current,false),new LinearLayout.LayoutParams(-1,dp(tablet?156:166)));
+                content=column();
+                content.setPadding(dp(tablet?32:24),dp(24),dp(tablet?32:24),dp(25));
+                card.addView(content);
+                renderContent(current);
+            }
         }
         setContentView(root);
         root.requestApplyInsets();
         if(input!=null) input.requestFocus();
+    }
+
+    private void renderContent(ConnectionState current) {
+        if(current.phase==Phase.ONLINE) renderOnline(current);
+        else if(current.phase==Phase.PASSWORD) renderPassword(current);
+        else if(current.phase==Phase.ERROR) renderFailure(current);
+        else if(current.active()) renderWaiting(current);
+        else if(step==Step.USER) renderUser();
+        else renderServer();
+        error=text("",13,0xffbd3636,false);
+        error.setPadding(0,dp(8),0,0);
+        error.setVisibility(View.GONE);
+        content.addView(error);
     }
 
     private void renderServer() {
@@ -561,7 +595,7 @@ public final class MainActivity extends Activity {
                 new LinearLayout.LayoutParams(0,dp(43),1);
             mp.setMargins(dp(2),dp(2),dp(2),dp(2));menu.addView(item,mp);
         }
-        settingsBody.addView(menu,tablet?new LinearLayout.LayoutParams(dp(116),-2):
+        settingsBody.addView(menu,tablet?new LinearLayout.LayoutParams(dp(148),-2):
             new LinearLayout.LayoutParams(-1,-2));
         content=column();content.setPadding(dp(22),dp(18),dp(22),dp(26));
         settingsBody.addView(content,tablet?new LinearLayout.LayoutParams(0,-2,1):
