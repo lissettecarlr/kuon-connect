@@ -116,6 +116,10 @@ jobs:
           sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libgnutls28-dev libxml2-dev zlib1g-dev liblz4-dev pkg-config
           bash ubuntu/native.sh
           python3 test/auth_origin_test.py build/ubuntu-native/openconnect
+      - name: Test a live tunnel in network namespaces
+        run: |
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ocserv vpnc-scripts iproute2 iputils-ping
+          sudo bash test/ubuntu_tunnel_integration.sh build/ubuntu-native/openconnect
       - run: |
           bash ubuntu/package.sh '${{ needs.version.outputs.version }}'
           tar -czf "dist/KuonConnect-${{ needs.version.outputs.version }}-ubuntu-sources.tar.gz" -C build/ubuntu-native/sources .

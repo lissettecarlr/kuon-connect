@@ -17,6 +17,7 @@ $driver="$env:RUNNER_TEMP/wintun"
 Expand-Archive $wintun $driver
 Copy-Item "$driver/wintun/bin/amd64/wintun.dll" $deps
 Copy-Item "$driver/wintun/LICENSE.txt" "$deps/licenses/Wintun.txt"
+Copy-Item native/vpnc-script-COPYING.GPL "$deps/licenses/vpnc-script-GPL-2.0.txt"
 Copy-Item "$deps/vpnc-script-win.js" build/windows-sources/vpnc-script-win.original.js
 ./tool/build.ps1 -OpenConnect $deps
 node test/vpnc_guard_test.js "dist/KuonConnect-$Version/vpnc-script-win.js"
@@ -36,5 +37,6 @@ Copy-Item LICENSE $out
 Copy-Item "$out/vpnc-script-win.js" build/windows-sources/vpnc-script-win.js
 Copy-Item native/vpnc-guard.js,tool/harden-vpnc.ps1,tool/windows-native.sh,tool/openconnect-source.sh build/windows-sources
 Copy-Item "$driver/wintun/LICENSE.txt" build/windows-sources/Wintun-prebuilt-license.txt
+Copy-Item native/vpnc-script-COPYING.GPL build/windows-sources
 Compress-Archive -Path $out -DestinationPath "$out-win-x64.zip"
 tar -czf "$out-windows-sources.tar.gz" -C build/windows-sources .
