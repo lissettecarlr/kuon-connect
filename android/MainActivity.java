@@ -354,7 +354,7 @@ public final class MainActivity extends Activity {
         label(t("VPN 服务器","VPN server"));
         field(server,t("输入域名或 HTTPS 地址","Enter a domain or HTTPS address"),
             InputType.TYPE_TEXT_VARIATION_URI,false,this::nextServer);
-        if(!history().isEmpty()) {
+        if(history().length()>0) {
             TextView history=control(t("最近使用 ▾","Recent servers ▾"),false,v->showHistory());
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(44));p.topMargin=dp(9);
             content.addView(history,p);
