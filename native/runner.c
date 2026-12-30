@@ -42,6 +42,15 @@ __declspec(dllexport) int restart_elevated(int automatic) {
     PostMessageW(window,WM_COMMAND,2,0);
     return 1;
 }
+__declspec(dllexport) int open_project_homepage(void) {
+    WCHAR explorer[MAX_PATH];
+    UINT n=GetWindowsDirectoryW(explorer,ARRAYSIZE(explorer));
+    if(!n || n+13>=ARRAYSIZE(explorer)) return 0;
+    wcscat(explorer,L"\\explorer.exe");
+    // Delegate the fixed HTTPS address to Explorer's normal desktop shell.
+    return (INT_PTR)ShellExecuteW(window,L"open",explorer,
+        L"https://github.com/lissettecarlr/kuon-connect",NULL,SW_SHOWNORMAL)>32;
+}
 static void show(void) {
     ShowWindow(window,SW_RESTORE); SetForegroundWindow(window); SetFocus(child);
 }

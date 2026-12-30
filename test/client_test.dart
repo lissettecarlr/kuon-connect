@@ -175,6 +175,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(appName), findsOneWidget);
     expect(find.text('版本 $appVersion'), findsOneWidget);
+    expect(find.text(projectUrl), findsOneWidget);
     expect(find.byType(Switch), findsNothing);
     await tester.tap(find.text('通用'));
     await tester.pumpAndSettle();

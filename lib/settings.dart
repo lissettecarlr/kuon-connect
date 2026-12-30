@@ -1,9 +1,13 @@
+import 'dart:ffi';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'preferences.dart';
 import 'recovery.dart';
 
 const appName = 'Kuon Connect';
+const projectUrl = 'https://github.com/lissettecarlr/kuon-connect';
 const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '开发版');
 const _ink = Color(0xff122747),
     _muted = Color(0xff546882),
@@ -20,6 +24,27 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   int page = 0;
   String error = '';
+  Future<void> openProject() async {
+    var opened = false;
+    try {
+      opened =
+          DynamicLibrary.executable()
+              .lookupFunction<Int32 Function(), int Function()>(
+                'open_project_homepage',
+              )() !=
+          0;
+    } catch (_) {
+      // The link remains available in test or unsupported launch environments.
+    }
+    if (!opened) {
+      await Clipboard.setData(const ClipboardData(text: projectUrl));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('项目地址已复制')));
+      }
+    }
+  }
+
   Widget section(String name, IconData icon, int index) {
     final selected = index == page;
     final color = selected ? Theme.of(context).colorScheme.primary : _muted;
@@ -324,6 +349,19 @@ class _SettingsPageState extends State<SettingsPage> {
                               const Text(
                                 '版本 $appVersion',
                                 style: TextStyle(color: _muted, fontSize: 14),
+                              ),
+                              const SizedBox(height: 14),
+                              const Text(
+                                'GitHub 项目',
+                                style: TextStyle(color: _muted, fontSize: 13),
+                              ),
+                              TextButton(
+                                onPressed: openProject,
+                                child: const Text(
+                                  projectUrl,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: 12),
+                                ),
                               ),
                             ],
                           ),

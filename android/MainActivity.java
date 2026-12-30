@@ -3,6 +3,8 @@ package com.kuon.connect;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.res.ColorStateList;
@@ -13,6 +15,7 @@ import android.graphics.Path;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.VpnService;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -37,6 +40,7 @@ import static com.kuon.connect.ConnectionState.Phase;
 import static com.kuon.connect.ConnectionState.Reason;
 
 public final class MainActivity extends Activity {
+    private static final String PROJECT_URL="https://github.com/lissettecarlr/kuon-connect";
     private static final int BLUE=0xff1559dd, INK=0xff122745, MUTED=0xff526984,
         SURFACE=0xfff4f7fc, BORDER=0xffd8e1ef;
     private enum Step { SERVER, USER, VPN }
@@ -663,6 +667,18 @@ public final class MainActivity extends Activity {
             try{PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),0);version=info.versionName;}catch(Exception ignored){}
             TextView ver=text(t("版本 ","Version ")+version,14,MUTED,false);ver.setGravity(Gravity.CENTER);content.addView(ver);
             space(15);hint(t("基于 OpenConnect 的 VPN 客户端","VPN client powered by OpenConnect"));
+            space(14);label(t("GitHub 项目","GitHub project"));
+            TextView link=control(PROJECT_URL,false,v->{
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(PROJECT_URL)));
+                } catch (RuntimeException e) {
+                    ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Kuon Connect GitHub",PROJECT_URL));
+                    Toast.makeText(this,t("项目地址已复制","Project address copied"),Toast.LENGTH_SHORT).show();
+                }
+            });
+            link.setTextSize(13);
+            content.addView(link,new LinearLayout.LayoutParams(-1,-2));
         }
     }
 
